@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ChevronRight,
   Copy,
@@ -69,6 +70,11 @@ export const Sidebar: React.FC<{
 
   // menuKey distinguishes 'fav:<id>' vs 'tree:<id>' so menus don't collide
   const [contextMenuKey, setContextMenuKey] = useState<string | null>(null);
+  const [contextMenuPos, setContextMenuPos] = useState<{
+    top?: number;
+    bottom?: number;
+    left: number;
+  } | null>(null);
   const [renamingKey, setRenamingKey] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
 
@@ -79,6 +85,13 @@ export const Sidebar: React.FC<{
   } | null>(null);
 
   const contextMenuRef = useRef<HTMLDivElement>(null);
+  const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
+
+  const closeContextMenu = () => {
+    setContextMenuKey(null);
+    setContextMenuPos(null);
+    menuTriggerRef.current = null;
+  };
 
   useEffect(() => {
     setWorkspaceDraft(workspaceName);
@@ -136,15 +149,27 @@ export const Sidebar: React.FC<{
   useEffect(() => {
     if (!contextMenuKey) return;
     const onOutside = (e: MouseEvent) => {
+      const target = e.target as Node;
       if (
         contextMenuRef.current &&
-        !contextMenuRef.current.contains(e.target as Node)
+        !contextMenuRef.current.contains(target) &&
+        !(menuTriggerRef.current && menuTriggerRef.current.contains(target))
       ) {
-        setContextMenuKey(null);
+        closeContextMenu();
       }
     };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeContextMenu();
+    };
+    const onResize = () => closeContextMenu();
     document.addEventListener('mousedown', onOutside);
-    return () => document.removeEventListener('mousedown', onOutside);
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('resize', onResize);
+    return () => {
+      document.removeEventListener('mousedown', onOutside);
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', onResize);
+    };
   }, [contextMenuKey]);
 
   const isDescendant = (sourceId: string, candidateId: string): boolean => {
@@ -206,19 +231,26 @@ export const Sidebar: React.FC<{
     node: TreeNodeMeta,
     menuKey: string
   ): React.ReactNode => {
-    if (contextMenuKey !== menuKey) return null;
+    if (contextMenuKey !== menuKey || !contextMenuPos) return null;
     const isFav = Boolean(node.isFavorite);
 
-    return (
+    return createPortal(
       <div
         ref={contextMenuRef}
         onClick={(e) => e.stopPropagation()}
-        className="absolute left-0 top-full mt-1 z-50 w-48 rounded-lg notion-popover p-1 text-xs font-normal text-textPrimary"
+        style={{
+          position: 'fixed',
+          top: contextMenuPos.top,
+          bottom: contextMenuPos.bottom,
+          left: contextMenuPos.left,
+          zIndex: 9999,
+        }}
+        className="w-48 rounded-lg notion-popover p-1 text-xs font-normal text-textPrimary select-none"
       >
         <button
           type="button"
           onClick={() => {
-            setContextMenuKey(null);
+            closeContextMenu();
             onToggleFavorite(node.id, !isFav);
           }}
           className="w-full flex items-center gap-2 px-2 py-1.5 rounded hover:bg-hover text-left transition"
@@ -239,7 +271,7 @@ export const Sidebar: React.FC<{
         <button
           type="button"
           onClick={() => {
-            setContextMenuKey(null);
+            closeContextMenu();
             onSelectPage(node.id, { newTab: true });
           }}
           className="w-full flex items-center gap-2 px-2 py-1.5 rounded hover:bg-hover text-left transition"
@@ -253,7 +285,7 @@ export const Sidebar: React.FC<{
         <button
           type="button"
           onClick={() => {
-            setContextMenuKey(null);
+            closeContextMenu();
             setRenameDraft(node.title || '');
             setRenamingKey(menuKey);
           }}
@@ -266,7 +298,7 @@ export const Sidebar: React.FC<{
         <button
           type="button"
           onClick={() => {
-            setContextMenuKey(null);
+            closeContextMenu();
             onDuplicatePage(node.id);
           }}
           className="w-full flex items-center gap-2 px-2 py-1.5 rounded hover:bg-hover text-left transition"
@@ -278,7 +310,7 @@ export const Sidebar: React.FC<{
         <button
           type="button"
           onClick={() => {
-            setContextMenuKey(null);
+            closeContextMenu();
             onOpenMoveToModal(node.id);
           }}
           className="w-full flex items-center gap-2 px-2 py-1.5 rounded hover:bg-hover text-left transition"
@@ -292,7 +324,7 @@ export const Sidebar: React.FC<{
         <button
           type="button"
           onClick={() => {
-            setContextMenuKey(null);
+            closeContextMenu();
             onTrashPage(node.id);
           }}
           className="w-full flex items-center gap-2 px-2 py-1.5 rounded hover:bg-hover text-red-400 text-left transition"
@@ -300,7 +332,8 @@ export const Sidebar: React.FC<{
           <Trash2 className="w-3.5 h-3.5" />
           <span>Delete</span>
         </button>
-      </div>
+      </div>,
+      document.body
     );
   };
 
@@ -368,10 +401,10 @@ export const Sidebar: React.FC<{
             }
           }}
           style={{ paddingLeft: `${depth * 12 + 6}px` }}
-          className={`group/row relative flex items-center gap-1 pr-1.5 py-[5px] rounded-md text-[13px] cursor-pointer transition ${
+          className={`group/row relative min-w-0 flex items-center gap-1 pr-1.5 py-[5px] rounded-md text-[13px] cursor-pointer transition ${
             isActive
               ? 'bg-hover text-textPrimary font-medium'
-              : 'text-textSecondary hover:bg-hover/70 hover:text-textPrimary'
+              : 'text-textSecondary hover:bg-hover/80 hover:text-textPrimary'
           } ${
             isDropHere === 'inside'
               ? 'bg-accent/15 ring-1 ring-accent'
@@ -434,7 +467,7 @@ export const Sidebar: React.FC<{
               className="flex-1 min-w-0 ml-1 px-1.5 py-0.5 rounded bg-canvas border border-accent text-xs text-textPrimary focus:outline-none"
             />
           ) : (
-            <span className="flex-1 truncate ml-1">
+            <span className="flex-1 min-w-0 truncate ml-1">
               {node.title?.trim() || 'Untitled'}
             </span>
           )}
@@ -453,9 +486,27 @@ export const Sidebar: React.FC<{
                   title="More actions"
                   onClick={(e) => {
                     e.stopPropagation();
-                    setContextMenuKey((prev) =>
-                      prev === rowKey ? null : rowKey
+                    if (contextMenuKey === rowKey) {
+                      closeContextMenu();
+                      return;
+                    }
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const menuWidth = 192;
+                    const estimatedHeight = 250;
+                    const spaceBelow = window.innerHeight - rect.bottom;
+                    const openUpward =
+                      spaceBelow < estimatedHeight && rect.top > estimatedHeight;
+                    const left = Math.max(
+                      8,
+                      Math.min(rect.left, window.innerWidth - menuWidth - 8)
                     );
+                    menuTriggerRef.current = e.currentTarget;
+                    setContextMenuPos(
+                      openUpward
+                        ? { bottom: window.innerHeight - rect.top + 4, left }
+                        : { top: rect.bottom + 4, left }
+                    );
+                    setContextMenuKey(rowKey);
                   }}
                   className="p-0.5 rounded hover:bg-active text-textMuted hover:text-textPrimary transition"
                 >
@@ -498,7 +549,7 @@ export const Sidebar: React.FC<{
   const initialLetter = (workspaceName.trim()[0] || 'M').toUpperCase();
 
   return (
-    <aside className="no-print w-60 shrink-0 h-screen bg-sidebar border-r border-borderSubtle flex flex-col select-none z-30">
+    <aside className="no-print w-60 shrink-0 h-screen bg-sidebar border-r border-borderSubtle flex flex-col overflow-x-hidden select-none z-30">
       {/* Top: Workspace Icon + Editable Workspace Name + Collapse Button */}
       <div className="group/ws h-11 px-2.5 flex items-center justify-between gap-1 shrink-0">
         <div className="flex items-center gap-2 min-w-0 flex-1 px-1 py-1 rounded-md hover:bg-hover transition">
@@ -592,7 +643,10 @@ export const Sidebar: React.FC<{
             onMovePage(sourceId, null, rootNodes.length);
           }
         }}
-        className="flex-1 overflow-y-auto px-2 py-1 space-y-4"
+        onScroll={() => {
+          if (contextMenuKey) closeContextMenu();
+        }}
+        className="flex-1 overflow-y-auto overflow-x-hidden px-2 py-1 space-y-4"
       >
         {/* Favorites Section */}
         {favoriteNodes.length > 0 && (

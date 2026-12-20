@@ -383,6 +383,8 @@ export const PageHeader: React.FC<{
               className={`no-print relative flex items-center gap-1 min-h-[26px] mb-1.5 text-xs text-textMuted transition-opacity ${
                 iconPickerOpen && !hasIcon
                   ? 'opacity-100'
+                  : !title.trim()
+                  ? 'opacity-60 group-hover/header:opacity-100'
                   : 'opacity-0 group-hover/header:opacity-100'
               }`}
             >
@@ -458,7 +460,7 @@ export const PageHeader: React.FC<{
                 }
               }}
               placeholder="Untitled"
-              className={`w-full block bg-transparent border-none outline-none resize-none overflow-hidden font-bold tracking-tight text-textPrimary placeholder:text-textMuted/50 leading-tight ${
+              className={`w-full block bg-transparent border-none outline-none resize-none overflow-hidden font-bold tracking-tight text-textPrimary placeholder:text-textSecondary/60 leading-tight ${
                 prefs.smallText
                   ? 'text-2xl sm:text-3xl'
                   : 'text-3xl sm:text-[40px]'

@@ -114,7 +114,7 @@ export const TabBar: React.FC<{
               className={`group/tab relative h-[31px] max-w-[200px] min-w-[110px] px-2.5 flex items-center gap-2 rounded-t-md text-xs cursor-pointer transition ${
                 isActive
                   ? 'bg-canvas text-textPrimary font-medium border-t border-x border-borderSubtle -mb-px z-10'
-                  : 'text-textSecondary hover:text-textPrimary hover:bg-hover/70 border-t border-x border-transparent'
+                  : 'text-textSecondary hover:text-textPrimary hover:bg-hover border-t border-x border-transparent'
               }`}
             >
               {isDropBefore && (

@@ -81,7 +81,7 @@ export function createNoteForgeExtensions(options?: {
           if (node.type.name === 'toggleSummary') {
             return 'Toggle title...';
           }
-          return "Type '/' for blocks, '$formula$' for KaTeX, or '[[' to link a page...";
+          return "Press '/' for commands...";
         },
         includeChildren: true,
       })
