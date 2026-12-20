@@ -9,7 +9,7 @@
 
 ## Milestones
 - [x] **Milestone 1 — Purge Hardcoded Demo Notes & AI-Slop Visuals** — Removed `seedWorkspace.ts` & tracked `workspace_data/`, initialized blank `Untitled` workspace, replaced checkboxes & MathBlock borders, purged SaaS/neon UI badges across `Sidebar.tsx`, `TopBar.tsx`, `CommandSearchModal.tsx`, `App.tsx`.
-- [ ] **Milestone 2 — Notion Design System & Theme Engine**
+- [x] **Milestone 2 — Notion Design System & Theme Engine** — Added 3-theme CSS variables (`dark` `#191919`, `light` `#FFFFFF`, `oled` `#000000`), Notion 10-color text/highlight/block palette tokens, `720px`/full-width/small-text typography helpers, and matte cover presets in `src/index.css`, `tailwind.config.js`, `shared/types.ts`, and `src/theme/themeEngine.ts`.
 - [ ] **Milestone 3 — Dual-Mode `StorageAdapter` (Local Disk + IndexedDB)**
 - [ ] **Milestone 4 — Real Window-Style Tab Bar & History Navigation**
 - [ ] **Milestone 5 — Collapsible Sidebar, Quick Find (`Ctrl+P`/`Ctrl+K`), Settings & Trash**

@@ -15,7 +15,7 @@ import {
   Search,
   Sun,
 } from 'lucide-react';
-import type { TreeNodeMeta } from '../../../shared/types';
+import type { ThemeId, TreeNodeMeta } from '../../../shared/types';
 import { getPrintPageUrl } from '../../api/client';
 import { PageIconView } from '../Common/PageIconView';
 
@@ -26,7 +26,7 @@ export const TopBar: React.FC<{
   treeNodes: TreeNodeMeta[];
   sidebarCollapsed: boolean;
   focusMode: boolean;
-  theme: 'dark' | 'light';
+  theme: ThemeId;
   saveStatus: SaveStatus;
   exportingPdf: boolean;
   onToggleSidebar: () => void;

@@ -123,7 +123,7 @@ export const PageHeader: React.FC<{
             isPrintMode ? 'h-36 rounded-t-xl mb-2' : 'h-48 sm:h-56'
           } ${repositioning ? 'cursor-ns-resize' : ''}`}
           style={
-            cover.type === 'gradient'
+            cover.type === 'gradient' || cover.type === 'solid'
               ? {
                   background: resolveCoverGradientCss(cover.value),
                   backgroundPosition: `50% ${focalY}%`,

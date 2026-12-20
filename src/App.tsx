@@ -3,9 +3,11 @@ import type {
   PageCover,
   PageDocument,
   ProseMirrorNode,
+  ThemeId,
   TreeNodeMeta,
 } from '../shared/types';
 import { apiClient, IS_STATIC_DEMO } from './api/client';
+import { applyThemeToDocument } from './theme/themeEngine';
 import { WorkspaceProvider } from './context/WorkspaceContext';
 import { Sidebar } from './components/Sidebar/Sidebar';
 import { TopBar, type SaveStatus } from './components/TopBar/TopBar';
@@ -20,7 +22,7 @@ export const WorkspaceApp: React.FC = () => {
   const [activePage, setActivePage] = useState<PageDocument | null>(null);
   const [loadingWorkspace, setLoadingWorkspace] = useState(true);
 
-  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+  const [theme, setTheme] = useState<ThemeId>('dark');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('saved');
@@ -52,14 +54,9 @@ export const WorkspaceApp: React.FC = () => {
     }, 3200);
   }, []);
 
-  // Apply Dark / Light class to <html>
+  // Apply Notion Dark / Light / OLED Black theme tokens to <html>
   useEffect(() => {
-    const html = document.documentElement;
-    if (theme === 'dark') {
-      html.classList.add('dark');
-    } else {
-      html.classList.remove('dark');
-    }
+    applyThemeToDocument(theme);
   }, [theme]);
 
   const flushPendingSave = useCallback(async () => {
