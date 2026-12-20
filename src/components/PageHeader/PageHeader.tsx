@@ -1,20 +1,23 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  BadgeCheck,
   ImagePlus,
   Loader2,
   MoveVertical,
-  Palette,
   SlidersHorizontal,
   SmilePlus,
   Trash2,
   Upload,
 } from 'lucide-react';
 import {
-  COVER_GRADIENTS,
+  COVER_PRESETS,
+  DEFAULT_PAGE_PREFERENCES,
   resolveCoverGradientCss,
   type PageCover,
+  type PagePreferences,
 } from '../../../shared/types';
 import { storage, useResolvedAssetUrl } from '../../storage';
+import { getPageFontClass } from '../../theme/themeEngine';
 import { PageIconView } from '../Common/PageIconView';
 import { IconPickerPopover } from '../Common/IconPickerPopover';
 
@@ -22,6 +25,7 @@ export const PageHeader: React.FC<{
   title: string;
   icon: string;
   cover: PageCover;
+  prefs?: PagePreferences;
   isPrintMode?: boolean;
   onChangeTitle: (newTitle: string) => void;
   onChangeIcon: (newIcon: string) => void;
@@ -31,6 +35,7 @@ export const PageHeader: React.FC<{
   title,
   icon,
   cover,
+  prefs = DEFAULT_PAGE_PREFERENCES,
   isPrintMode = false,
   onChangeTitle,
   onChangeIcon,
@@ -48,18 +53,26 @@ export const PageHeader: React.FC<{
   const bannerRef = useRef<HTMLDivElement>(null);
 
   const hasCover = cover.type !== 'none' && Boolean(cover.value);
+  const hasIcon = Boolean(icon);
+  const isLocked = Boolean(prefs.locked) && !isPrintMode;
   const resolvedCoverImageUrl = useResolvedAssetUrl(
     cover.type === 'image' ? cover.value : ''
   );
   const focalY = Number.isFinite(cover.focalY) ? cover.focalY : 50;
 
-  // Auto-resize borderless H1 textarea
+  const fontClass = getPageFontClass(prefs.font);
+  const columnWidthClass = isPrintMode
+    ? 'max-w-4xl mx-auto px-6 sm:px-14'
+    : prefs.fullWidth
+    ? 'max-w-full px-10 sm:px-20'
+    : 'max-w-[720px] mx-auto px-6 sm:px-12';
+
   useEffect(() => {
     const el = titleRef.current;
     if (!el) return;
     el.style.height = 'auto';
     el.style.height = `${el.scrollHeight}px`;
-  }, [title]);
+  }, [title, prefs.smallText, prefs.fullWidth]);
 
   useEffect(() => {
     if (!coverPickerOpen) return;
@@ -93,7 +106,7 @@ export const PageHeader: React.FC<{
   };
 
   const handleBannerDrag = (e: React.MouseEvent) => {
-    if (!repositioning || isPrintMode || !bannerRef.current) return;
+    if (!repositioning || isPrintMode || isLocked || !bannerRef.current) return;
     e.preventDefault();
     const startY = e.clientY;
     const startFocal = focalY;
@@ -102,7 +115,9 @@ export const PageHeader: React.FC<{
     const onMove = (ev: MouseEvent) => {
       const deltaY = ev.clientY - startY;
       const deltaPct = (deltaY / height) * 100;
-      const next = Math.round(Math.min(100, Math.max(0, startFocal - deltaPct)));
+      const next = Math.round(
+        Math.min(100, Math.max(0, startFocal - deltaPct))
+      );
       onChangeCover({ ...cover, focalY: next });
     };
 
@@ -115,15 +130,18 @@ export const PageHeader: React.FC<{
     document.addEventListener('mouseup', onUp);
   };
 
+  const gradientPresets = COVER_PRESETS.filter((p) => p.kind === 'gradient');
+  const solidPresets = COVER_PRESETS.filter((p) => p.kind === 'solid');
+
   return (
-    <div className="w-full">
-      {/* Cover Banner */}
+    <div className={`w-full ${fontClass}`}>
+      {/* Matte Cover Banner */}
       {hasCover && (
         <div
           ref={bannerRef}
           onMouseDown={handleBannerDrag}
           className={`group/cover relative w-full overflow-hidden border-b border-borderSubtle select-none ${
-            isPrintMode ? 'h-36 rounded-t-xl mb-2' : 'h-48 sm:h-56'
+            isPrintMode ? 'h-36 rounded-t-xl mb-2' : 'h-44 sm:h-52'
           } ${repositioning ? 'cursor-ns-resize' : ''}`}
           style={
             cover.type === 'gradient' || cover.type === 'solid'
@@ -143,12 +161,11 @@ export const PageHeader: React.FC<{
             />
           )}
 
-          {/* Cover Actions & Vertical Focal-Point Reposition Controls */}
-          {!isPrintMode && (
+          {!isPrintMode && !isLocked && (
             <div className="no-print absolute inset-0 pointer-events-none">
-              <div className="max-w-4xl mx-auto h-full relative px-6 sm:px-14">
+              <div className={`${columnWidthClass} h-full relative`}>
                 <div
-                  className={`pointer-events-auto absolute bottom-3 right-6 sm:right-14 flex items-center gap-1.5 transition-opacity ${
+                  className={`pointer-events-auto absolute bottom-2.5 right-6 sm:right-12 flex items-center gap-1 transition-opacity ${
                     coverPickerOpen || repositioning
                       ? 'opacity-100'
                       : 'opacity-0 group-hover/cover:opacity-100'
@@ -161,36 +178,40 @@ export const PageHeader: React.FC<{
                         setRepositioning(false);
                         setCoverPickerOpen((prev) => !prev);
                       }}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#0A0C10]/80 hover:bg-[#0A0C10] text-white text-xs font-medium backdrop-blur border border-white/15 shadow-lg transition"
+                      className="px-2.5 py-1 rounded-md notion-popover text-xs text-textSecondary hover:text-textPrimary transition"
                     >
-                      <Palette className="w-3.5 h-3.5" />
-                      <span>Change cover</span>
+                      Change cover
                     </button>
 
                     {coverPickerOpen && (
-                      <div className="absolute right-0 top-full mt-2 z-50 w-80 rounded-xl bg-elevated border border-borderStrong shadow-2xl p-3 text-textPrimary">
+                      <div className="absolute right-0 top-full mt-1.5 z-50 w-72 rounded-xl notion-popover p-3 text-textPrimary">
                         <div className="flex items-center justify-between mb-2">
-                          <span className="text-xs font-semibold">
-                            Tech & OLED Gradients
+                          <span className="text-[11px] font-medium text-textSecondary">
+                            Gradients
                           </span>
                           <button
                             type="button"
                             onClick={() => {
-                              onChangeCover({ type: 'none', value: '', focalY: 50 });
+                              onChangeCover({
+                                type: 'none',
+                                value: '',
+                                focalY: 50,
+                              });
                               setCoverPickerOpen(false);
                             }}
-                            className="inline-flex items-center gap-1 text-[11px] text-rose-400 hover:underline"
+                            className="inline-flex items-center gap-1 text-[11px] text-textSecondary hover:text-textPrimary"
                           >
                             <Trash2 className="w-3 h-3" />
-                            Remove
+                            <span>Remove</span>
                           </button>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-2 mb-3">
-                          {COVER_GRADIENTS.map((preset) => (
+                        <div className="grid grid-cols-4 gap-1.5 mb-3">
+                          {gradientPresets.map((preset) => (
                             <button
                               key={preset.id}
                               type="button"
+                              title={preset.name}
                               onClick={() => {
                                 onChangeCover({
                                   type: 'gradient',
@@ -198,18 +219,39 @@ export const PageHeader: React.FC<{
                                   focalY: 50,
                                 });
                               }}
-                              className={`group/item relative h-12 rounded-lg overflow-hidden border transition text-left p-2 flex items-end ${
-                                cover.type === 'gradient' &&
+                              className={`h-9 rounded-md border transition ${
                                 cover.value === preset.id
-                                  ? 'border-accent ring-2 ring-accent/40'
-                                  : 'border-white/10 hover:border-white/30'
+                                  ? 'border-accent ring-1 ring-accent'
+                                  : 'border-borderSubtle hover:border-borderStrong'
                               }`}
                               style={{ background: preset.css }}
-                            >
-                              <span className="text-[10px] font-medium text-white/90 drop-shadow">
-                                {preset.name}
-                              </span>
-                            </button>
+                            />
+                          ))}
+                        </div>
+
+                        <div className="text-[11px] font-medium text-textSecondary mb-1.5">
+                          Solid colors
+                        </div>
+                        <div className="grid grid-cols-4 gap-1.5 mb-3">
+                          {solidPresets.map((preset) => (
+                            <button
+                              key={preset.id}
+                              type="button"
+                              title={preset.name}
+                              onClick={() => {
+                                onChangeCover({
+                                  type: 'solid',
+                                  value: preset.id,
+                                  focalY: 50,
+                                });
+                              }}
+                              className={`h-7 rounded-md border transition ${
+                                cover.value === preset.id
+                                  ? 'border-accent ring-1 ring-accent'
+                                  : 'border-borderSubtle hover:border-borderStrong'
+                              }`}
+                              style={{ background: preset.css }}
+                            />
                           ))}
                         </div>
 
@@ -217,17 +259,15 @@ export const PageHeader: React.FC<{
                           type="button"
                           onClick={() => fileInputRef.current?.click()}
                           disabled={uploadingCover}
-                          className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-hover hover:bg-borderSubtle border border-borderSubtle text-xs font-medium transition"
+                          className="w-full flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-md bg-hover hover:bg-active border border-borderSubtle text-xs text-textPrimary transition"
                         >
                           {uploadingCover ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin text-accent" />
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
                           ) : (
-                            <Upload className="w-3.5 h-3.5 text-accent" />
+                            <Upload className="w-3.5 h-3.5 text-textSecondary" />
                           )}
                           <span>
-                            {uploadingCover
-                              ? 'Uploading banner...'
-                              : 'Upload Custom Local Image'}
+                            {uploadingCover ? 'Uploading...' : 'Upload image'}
                           </span>
                         </button>
                         <input
@@ -238,6 +278,7 @@ export const PageHeader: React.FC<{
                           onChange={(e) => {
                             const f = e.target.files?.[0];
                             if (f) void handleUploadCustomCover(f);
+                            e.target.value = '';
                           }}
                         />
                       </div>
@@ -250,27 +291,23 @@ export const PageHeader: React.FC<{
                       setCoverPickerOpen(false);
                       setRepositioning((prev) => !prev);
                     }}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium backdrop-blur border shadow-lg transition ${
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs transition ${
                       repositioning
-                        ? 'bg-accent text-white border-accent'
-                        : 'bg-[#0A0C10]/80 hover:bg-[#0A0C10] text-white border-white/15'
+                        ? 'bg-accent text-white'
+                        : 'notion-popover text-textSecondary hover:text-textPrimary'
                     }`}
                   >
-                    <MoveVertical className="w-3.5 h-3.5" />
-                    <span>{repositioning ? 'Done' : 'Reposition'}</span>
+                    <MoveVertical className="w-3 h-3" />
+                    <span>{repositioning ? 'Save position' : 'Reposition'}</span>
                   </button>
                 </div>
 
-                {/* Interactive Vertical Focal-Point Slider */}
                 {repositioning && (
                   <div
                     onMouseDown={(e) => e.stopPropagation()}
-                    className="pointer-events-auto absolute top-3 right-6 sm:right-14 flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-[#0A0C10]/90 backdrop-blur border border-white/20 text-white text-xs shadow-xl"
+                    className="pointer-events-auto absolute top-2.5 right-6 sm:right-12 flex items-center gap-2 px-3 py-1.5 rounded-lg notion-popover text-xs text-textPrimary"
                   >
-                    <SlidersHorizontal className="w-3.5 h-3.5 text-accent" />
-                    <span className="text-[11px] text-slate-300">
-                      Focal Y:
-                    </span>
+                    <SlidersHorizontal className="w-3.5 h-3.5 text-textMuted" />
                     <input
                       type="range"
                       min={0}
@@ -282,9 +319,9 @@ export const PageHeader: React.FC<{
                           focalY: Number(e.target.value),
                         })
                       }
-                      className="w-28 accent-blue-500 cursor-pointer"
+                      className="w-24 accent-[#2383E2] cursor-pointer"
                     />
-                    <span className="font-mono text-[11px] w-8 text-right">
+                    <span className="font-mono text-[11px] text-textSecondary w-8 text-right">
                       {focalY}%
                     </span>
                   </div>
@@ -295,80 +332,124 @@ export const PageHeader: React.FC<{
         </div>
       )}
 
-      {/* Icon Badge + H1 Page Title */}
+      {/* Icon Badge + Ghost Hover Controls + Verified Indicator + H1 Title */}
       <div
-        className={`max-w-4xl mx-auto px-6 sm:px-14 ${
-          isPrintMode ? 'pt-3 pb-4' : hasCover ? 'pb-5' : 'pt-10 pb-5'
+        className={`${columnWidthClass} ${
+          isPrintMode ? 'pt-3 pb-4' : hasCover ? 'pb-4' : 'pt-12 pb-4'
         }`}
       >
         <div className="group/header relative">
-          {/* Overlapping Page Icon Badge */}
-          <div className="relative inline-block">
-            <button
-              type="button"
-              disabled={isPrintMode}
-              onClick={() => {
-                if (!isPrintMode) setIconPickerOpen((prev) => !prev);
-              }}
-              title={isPrintMode ? undefined : 'Change page icon'}
-              className={`flex items-center justify-center rounded-2xl border transition shadow-md ${
-                hasCover && !isPrintMode ? '-mt-9 mb-3' : 'mb-3'
-              } ${
-                isPrintMode
-                  ? 'w-12 h-12 bg-gray-100 border-gray-300 text-gray-900'
-                  : 'w-16 h-16 bg-elevated border-borderStrong hover:border-accent text-accent'
-              }`}
-            >
-              <PageIconView icon={icon} size={isPrintMode ? 'lg' : 'xl'} />
-            </button>
-
-            {iconPickerOpen && !isPrintMode && (
-              <IconPickerPopover
-                currentIcon={icon}
-                onSelect={(next) => onChangeIcon(next)}
-                onClose={() => setIconPickerOpen(false)}
-              />
-            )}
-          </div>
-
-          {/* Hover Quick Actions when no cover is set */}
-          {!hasCover && !isPrintMode && (
-            <div className="no-print opacity-0 group-hover/header:opacity-100 transition-opacity flex items-center gap-2 mb-2 text-xs text-textMuted">
+          {/* Page Icon when explicitly set */}
+          {hasIcon && (
+            <div className="relative inline-block">
               <button
                 type="button"
-                onClick={() =>
-                  onChangeCover({
-                    type: 'gradient',
-                    value: 'cyber-blueprint',
-                    focalY: 50,
-                  })
-                }
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-md hover:bg-hover hover:text-textPrimary transition"
+                disabled={isPrintMode || isLocked}
+                onClick={() => {
+                  if (!isPrintMode && !isLocked) {
+                    setIconPickerOpen((prev) => !prev);
+                  }
+                }}
+                title={isPrintMode || isLocked ? undefined : 'Change icon'}
+                className={`flex items-center justify-center rounded-xl transition ${
+                  hasCover && !isPrintMode ? '-mt-9 mb-2 bg-canvas p-1.5 shadow-sm' : 'mb-2 p-1'
+                } ${
+                  isPrintMode || isLocked
+                    ? 'cursor-default'
+                    : 'hover:bg-hover cursor-pointer'
+                }`}
               >
-                <ImagePlus className="w-3.5 h-3.5" />
-                <span>Add cover</span>
+                <PageIconView
+                  icon={icon}
+                  size={isPrintMode ? 'lg' : 'xl'}
+                  className="text-textPrimary"
+                />
               </button>
-              <button
-                type="button"
-                onClick={() => setIconPickerOpen(true)}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-md hover:bg-hover hover:text-textPrimary transition"
-              >
-                <SmilePlus className="w-3.5 h-3.5" />
-                <span>Change icon</span>
-              </button>
+
+              {iconPickerOpen && !isPrintMode && !isLocked && (
+                <IconPickerPopover
+                  currentIcon={icon}
+                  onSelect={(next) => onChangeIcon(next)}
+                  onRemove={() => onChangeIcon('')}
+                  onClose={() => setIconPickerOpen(false)}
+                />
+              )}
             </div>
           )}
 
-          {/* Editable H1 Title */}
+          {/* Hover-only subtle ghost links when icon and/or cover are unset */}
+          {!isPrintMode && !isLocked && (!hasIcon || !hasCover) && (
+            <div
+              className={`no-print relative flex items-center gap-1 min-h-[26px] mb-1.5 text-xs text-textMuted transition-opacity ${
+                iconPickerOpen && !hasIcon
+                  ? 'opacity-100'
+                  : 'opacity-0 group-hover/header:opacity-100'
+              }`}
+            >
+              {!hasIcon && (
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setIconPickerOpen((prev) => !prev)}
+                    className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md hover:bg-hover hover:text-textSecondary transition"
+                  >
+                    <SmilePlus className="w-3.5 h-3.5" />
+                    <span>Add icon</span>
+                  </button>
+
+                  {iconPickerOpen && (
+                    <IconPickerPopover
+                      currentIcon={icon}
+                      onSelect={(next) => onChangeIcon(next)}
+                      onClose={() => setIconPickerOpen(false)}
+                    />
+                  )}
+                </div>
+              )}
+
+              {!hasCover && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChangeCover({
+                      type: 'gradient',
+                      value: 'matte-graphite',
+                      focalY: 50,
+                    })
+                  }
+                  className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md hover:bg-hover hover:text-textSecondary transition"
+                >
+                  <ImagePlus className="w-3.5 h-3.5" />
+                  <span>Add cover</span>
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Subtle Verified Badge + Date */}
+          {prefs.verified && (
+            <div className="mb-2 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-hover/80 border border-borderSubtle text-[11px] text-textSecondary">
+              <BadgeCheck className="w-3.5 h-3.5 text-accent shrink-0" />
+              <span>
+                Verified
+                {prefs.verifiedAt
+                  ? ` • ${new Date(prefs.verifiedAt).toLocaleDateString()}`
+                  : ''}
+              </span>
+            </div>
+          )}
+
+          {/* Clean Borderless Editable H1 Title */}
           {isPrintMode ? (
-            <h1 className="text-3xl font-bold tracking-tight text-[#111827] m-0 leading-tight">
-              {title || 'Untitled'}
+            <h1 className="text-3xl font-bold tracking-tight text-[#373530] m-0 leading-tight">
+              {title?.trim() || 'Untitled'}
             </h1>
           ) : (
             <textarea
               ref={titleRef}
               rows={1}
               value={title}
+              readOnly={isLocked}
               onChange={(e) => onChangeTitle(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
@@ -377,7 +458,11 @@ export const PageHeader: React.FC<{
                 }
               }}
               placeholder="Untitled"
-              className="w-full bg-transparent border-none outline-none resize-none overflow-hidden text-3xl sm:text-4xl font-bold tracking-tight text-textPrimary placeholder:text-textMuted/40 leading-tight"
+              className={`w-full block bg-transparent border-none outline-none resize-none overflow-hidden font-bold tracking-tight text-textPrimary placeholder:text-textMuted/50 leading-tight ${
+                prefs.smallText
+                  ? 'text-2xl sm:text-3xl'
+                  : 'text-3xl sm:text-[40px]'
+              }`}
             />
           )}
         </div>

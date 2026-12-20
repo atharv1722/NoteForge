@@ -1,21 +1,25 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Search, Sparkles, Cpu } from 'lucide-react';
+import { Cpu, Search, Sparkles, Trash2 } from 'lucide-react';
 import { CURATED_EMOJIS, ENGINEERING_ICONS } from './PageIconView';
 
 export const IconPickerPopover: React.FC<{
   currentIcon: string;
   onSelect: (newIcon: string) => void;
+  onRemove?: () => void;
   onClose: () => void;
-}> = ({ currentIcon, onSelect, onClose }) => {
-  const [tab, setTab] = useState<'engineering' | 'emoji'>(
-    currentIcon.startsWith('eng:') ? 'engineering' : 'emoji'
+}> = ({ currentIcon, onSelect, onRemove, onClose }) => {
+  const [tab, setTab] = useState<'emoji' | 'icons'>(
+    currentIcon.startsWith('eng:') ? 'icons' : 'emoji'
   );
   const [query, setQuery] = useState('');
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(e.target as Node)
+      ) {
         onClose();
       }
     };
@@ -39,49 +43,68 @@ export const IconPickerPopover: React.FC<{
   return (
     <div
       ref={containerRef}
-      className="absolute z-50 mt-2 w-80 rounded-xl bg-elevated border border-borderSubtle shadow-2xl p-3 text-textPrimary"
+      className="absolute left-0 top-full z-50 mt-1.5 w-80 rounded-xl notion-popover p-2.5 text-textPrimary select-none"
     >
-      <div className="flex items-center gap-1 p-1 rounded-lg bg-canvas/60 border border-borderSubtle mb-2.5">
-        <button
-          type="button"
-          onClick={() => setTab('engineering')}
-          className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-md text-xs font-medium transition ${
-            tab === 'engineering'
-              ? 'bg-hover text-textPrimary shadow-sm'
-              : 'text-textSecondary hover:text-textPrimary'
-          }`}
-        >
-          <Cpu className="w-3.5 h-3.5" />
-          Engineering
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('emoji')}
-          className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-md text-xs font-medium transition ${
-            tab === 'emoji'
-              ? 'bg-hover text-textPrimary shadow-sm'
-              : 'text-textSecondary hover:text-textPrimary'
-          }`}
-        >
-          <Sparkles className="w-3.5 h-3.5" />
-          Emojis
-        </button>
+      <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-borderSubtle">
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setTab('emoji')}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs transition ${
+              tab === 'emoji'
+                ? 'bg-hover text-textPrimary font-medium'
+                : 'text-textSecondary hover:text-textPrimary'
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Emojis</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('icons')}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs transition ${
+              tab === 'icons'
+                ? 'bg-hover text-textPrimary font-medium'
+                : 'text-textSecondary hover:text-textPrimary'
+            }`}
+          >
+            <Cpu className="w-3.5 h-3.5" />
+            <span>Icons</span>
+          </button>
+        </div>
+
+        {currentIcon && onRemove && (
+          <button
+            type="button"
+            onClick={() => {
+              onRemove();
+              onClose();
+            }}
+            className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] text-textSecondary hover:text-textPrimary hover:bg-hover transition"
+          >
+            <Trash2 className="w-3 h-3" />
+            <span>Remove</span>
+          </button>
+        )}
       </div>
 
-      <div className="relative mb-2.5">
+      <div className="relative mb-2">
         <Search className="w-3.5 h-3.5 text-textMuted absolute left-2.5 top-1/2 -translate-y-1/2" />
         <input
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search icons (e.g., matrix, cpu, graph)..."
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') onClose();
+          }}
+          placeholder="Filter..."
           autoFocus
-          className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg bg-canvas border border-borderSubtle text-textPrimary placeholder:text-textMuted focus:outline-none focus:border-accent"
+          className="w-full pl-8 pr-3 py-1.5 text-xs rounded-md bg-canvas border border-borderSubtle text-textPrimary placeholder:text-textSecondary focus:outline-none focus:border-accent"
         />
       </div>
 
-      {tab === 'engineering' ? (
-        <div className="grid grid-cols-4 gap-1.5 max-h-56 overflow-y-auto pr-0.5">
+      {tab === 'icons' ? (
+        <div className="grid grid-cols-6 gap-1 max-h-52 overflow-y-auto">
           {filteredEngineering.map((item) => {
             const IconComp = item.Component;
             const active = currentIcon === item.id;
@@ -94,27 +117,24 @@ export const IconPickerPopover: React.FC<{
                   onSelect(item.id);
                   onClose();
                 }}
-                className={`flex flex-col items-center justify-center gap-1 p-2 rounded-lg border transition ${
+                className={`h-9 w-full flex items-center justify-center rounded-md transition ${
                   active
-                    ? 'border-accent bg-accent/15 text-accent'
-                    : 'border-transparent hover:bg-hover text-textPrimary'
+                    ? 'bg-hover ring-1 ring-accent text-textPrimary'
+                    : 'hover:bg-hover text-textSecondary hover:text-textPrimary'
                 }`}
               >
-                <IconComp className="w-5 h-5" />
-                <span className="text-[10px] text-textSecondary truncate w-full text-center">
-                  {item.label.split(' ')[0]}
-                </span>
+                <IconComp className="w-4 h-4" />
               </button>
             );
           })}
           {filteredEngineering.length === 0 && (
-            <div className="col-span-4 py-6 text-center text-xs text-textMuted">
-              No matching engineering icons
+            <div className="col-span-6 py-6 text-center text-xs text-textMuted">
+              No matching icons
             </div>
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-6 gap-1 max-h-56 overflow-y-auto pr-0.5">
+        <div className="grid grid-cols-7 gap-0.5 max-h-52 overflow-y-auto">
           {filteredEmojis.map((item) => {
             const active = currentIcon === item.emoji;
             return (
@@ -125,10 +145,8 @@ export const IconPickerPopover: React.FC<{
                   onSelect(item.emoji);
                   onClose();
                 }}
-                className={`h-9 w-9 flex items-center justify-center rounded-lg text-xl transition ${
-                  active
-                    ? 'bg-accent/20 ring-1 ring-accent'
-                    : 'hover:bg-hover'
+                className={`h-9 w-9 flex items-center justify-center rounded-md text-lg transition ${
+                  active ? 'bg-hover ring-1 ring-accent' : 'hover:bg-hover'
                 }`}
               >
                 {item.emoji}
@@ -136,7 +154,7 @@ export const IconPickerPopover: React.FC<{
             );
           })}
           {filteredEmojis.length === 0 && (
-            <div className="col-span-6 py-6 text-center text-xs text-textMuted">
+            <div className="col-span-7 py-6 text-center text-xs text-textMuted">
               No matching emojis
             </div>
           )}

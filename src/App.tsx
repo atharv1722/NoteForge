@@ -1,16 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type {
-  OpenTabState,
-  PageCover,
-  PageDocument,
-  ProseMirrorNode,
-  TabViewTarget,
-  ThemeId,
-  TreeNodeMeta,
-  WorkspaceMeta,
+import {
+  DEFAULT_PAGE_PREFERENCES,
+  type OpenTabState,
+  type PageCover,
+  type PageDocument,
+  type PagePreferences,
+  type ProseMirrorNode,
+  type TabViewTarget,
+  type ThemeId,
+  type TreeNodeMeta,
+  type WorkspaceMeta,
 } from '../shared/types';
 import { storage } from './storage';
-import { applyThemeToDocument } from './theme/themeEngine';
+import { applyThemeToDocument, getPageFontClass } from './theme/themeEngine';
 import { WorkspaceProvider } from './context/WorkspaceContext';
 import { TabBar } from './components/TabBar/TabBar';
 import { NewTabPicker } from './components/Views/NewTabPicker';
@@ -630,6 +632,42 @@ export const WorkspaceApp: React.FC = () => {
     }
   };
 
+  const handleUpdatePagePrefs = async (
+    pageId: string,
+    patch: Partial<PagePreferences>
+  ) => {
+    setActivePage((prev) => {
+      if (!prev || prev.id !== pageId) return prev;
+      const merged: PagePreferences = {
+        ...(prev.prefs ?? DEFAULT_PAGE_PREFERENCES),
+        ...patch,
+      };
+      return { ...prev, prefs: merged };
+    });
+    setTreeNodes((prev) =>
+      prev.map((n) =>
+        n.id === pageId
+          ? {
+              ...n,
+              prefs: {
+                ...(n.prefs ?? DEFAULT_PAGE_PREFERENCES),
+                ...patch,
+              },
+            }
+          : n
+      )
+    );
+    try {
+      const { page, tree } = await storage.updatePage(pageId, { prefs: patch });
+      setTreeNodes(tree.nodes);
+      setActivePage((prev) =>
+        prev && prev.id === pageId ? { ...prev, prefs: page.prefs } : prev
+      );
+    } catch (err) {
+      console.error('Failed to update page preferences:', err);
+    }
+  };
+
   const handleReloadFullWorkspace = async () => {
     await flushPendingSave();
     const [tree, meta] = await Promise.all([
@@ -819,6 +857,39 @@ export const WorkspaceApp: React.FC = () => {
     showToast('Downloaded Markdown (.md)');
   };
 
+  const activeTreeMeta = useMemo(
+    () =>
+      activePage
+        ? treeNodes.find((n) => n.id === activePage.id) ?? null
+        : null,
+    [activePage, treeNodes]
+  );
+
+  const activePrefs: PagePreferences = useMemo(
+    () => ({
+      ...DEFAULT_PAGE_PREFERENCES,
+      ...(workspaceMeta?.defaultFont
+        ? { font: workspaceMeta.defaultFont }
+        : {}),
+      ...(activeTreeMeta?.prefs ?? {}),
+      ...(activePage?.prefs ?? {}),
+    }),
+    [activePage?.prefs, activeTreeMeta?.prefs, workspaceMeta?.defaultFont]
+  );
+
+  const activeWordCount = useMemo(() => {
+    if (!activePage) return 0;
+    const raw = [
+      activePage.title,
+      activePage.plainTextIndex?.bodyText || '',
+      (activePage.plainTextIndex?.headings ?? []).join(' '),
+    ]
+      .join(' ')
+      .trim();
+    if (!raw) return 0;
+    return raw.split(/\s+/).filter(Boolean).length;
+  }, [activePage]);
+
   if (loadingWorkspace) {
     return (
       <div className="min-h-screen bg-canvas text-textSecondary flex items-center justify-center gap-2 text-xs">
@@ -912,22 +983,47 @@ export const WorkspaceApp: React.FC = () => {
             <TopBar
               activePageId={activePage?.id ?? null}
               treeNodes={treeNodes}
-              sidebarCollapsed={false}
+              prefs={activePrefs}
+              isFavorite={Boolean(activeTreeMeta?.isFavorite)}
+              updatedAt={activePage?.updatedAt ?? new Date().toISOString()}
+              wordCount={activeWordCount}
+              canGoBack={canGoBack}
+              canGoForward={canGoForward}
               focusMode={focusMode}
-              theme={theme}
               saveStatus={saveStatus}
               exportingPdf={exportingPdf}
-              onToggleSidebar={() => {
-                setSidebarCollapsed((prev) => {
-                  const next = !prev;
-                  void storage.updateMeta({ sidebarCollapsed: next });
-                  return next;
-                });
+              onGoBack={goBack}
+              onGoForward={goForward}
+              onNavigatePage={(id, options) => handleNavigateTarget(id, options)}
+              onToggleFavorite={() => {
+                if (activePage) {
+                  void handleToggleFavorite(
+                    activePage.id,
+                    !activeTreeMeta?.isFavorite
+                  );
+                }
+              }}
+              onUpdatePrefs={(patch) => {
+                if (activePage) {
+                  void handleUpdatePagePrefs(activePage.id, patch);
+                }
+              }}
+              onDuplicatePage={() => {
+                if (activePage) {
+                  void handleDuplicatePage(activePage.id);
+                }
+              }}
+              onMoveToPage={() => {
+                if (activePage) {
+                  setMoveToPageId(activePage.id);
+                }
+              }}
+              onDeletePage={() => {
+                if (activePage) {
+                  void handleTrashPage(activePage.id);
+                }
               }}
               onToggleFocusMode={() => setFocusMode((prev) => !prev)}
-              onToggleTheme={handleToggleTheme}
-              onNavigatePage={(id) => handleNavigateTarget(id)}
-              onOpenSearch={() => setSearchOpen(true)}
               onExportPdf={() => {
                 void handleExportPdf();
               }}
@@ -961,12 +1057,18 @@ export const WorkspaceApp: React.FC = () => {
                 }}
               />
             ) : activePage ? (
-              <main className="flex-1 pb-32">
+              <main
+                className={`flex-1 pb-32 ${getPageFontClass(activePrefs.font)} ${
+                  activePrefs.smallText ? 'noteforge-small-text' : ''
+                }`}
+              >
                 <PageHeader
                   title={activePage.title}
                   icon={activePage.icon}
                   cover={activePage.cover}
+                  prefs={activePrefs}
                   onChangeTitle={(nextTitle) => {
+                    if (activePrefs.locked) return;
                     setActivePage((prev) =>
                       prev ? { ...prev, title: nextTitle } : prev
                     );
@@ -979,6 +1081,7 @@ export const WorkspaceApp: React.FC = () => {
                     scheduleDebouncedSave(activePage.id, { title: nextTitle });
                   }}
                   onChangeIcon={(nextIcon) => {
+                    if (activePrefs.locked) return;
                     setActivePage((prev) =>
                       prev ? { ...prev, icon: nextIcon } : prev
                     );
@@ -990,6 +1093,7 @@ export const WorkspaceApp: React.FC = () => {
                     scheduleDebouncedSave(activePage.id, { icon: nextIcon });
                   }}
                   onChangeCover={(nextCover) => {
+                    if (activePrefs.locked) return;
                     setActivePage((prev) =>
                       prev ? { ...prev, cover: nextCover } : prev
                     );
@@ -1005,13 +1109,21 @@ export const WorkspaceApp: React.FC = () => {
                   }}
                 />
 
-                <div className="max-w-[720px] mx-auto px-6 sm:px-12">
+                <div
+                  className={
+                    activePrefs.fullWidth
+                      ? 'max-w-full px-10 sm:px-20'
+                      : 'max-w-[720px] mx-auto px-6 sm:px-12'
+                  }
+                >
                   <NoteEditor
                     pageId={activePage.id}
                     initialContent={activePage.content}
                     treeNodes={treeNodes}
+                    readOnly={activePrefs.locked}
                     editorRefOut={editorFocusRef}
                     onContentChange={(nextDoc) => {
+                      if (activePrefs.locked) return;
                       setActivePage((prev) =>
                         prev ? { ...prev, content: nextDoc } : prev
                       );

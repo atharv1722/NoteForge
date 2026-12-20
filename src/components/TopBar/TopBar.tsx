@@ -1,58 +1,73 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  CheckCircle2,
-  ChevronDown,
+  ArrowLeft,
+  ArrowRight,
   ChevronRight,
-  Download,
   ExternalLink,
   FileCode2,
   FileText,
   Loader2,
-  Maximize2,
+  Lock,
   Minimize2,
-  Moon,
-  PanelLeft,
-  Search,
-  Sun,
+  MoreHorizontal,
+  Star,
 } from 'lucide-react';
-import type { ThemeId, TreeNodeMeta } from '../../../shared/types';
+import type { PagePreferences, TreeNodeMeta } from '../../../shared/types';
 import { storage } from '../../storage';
 import { PageIconView } from '../Common/PageIconView';
+import { PageSettingsMenu } from './PageSettingsMenu';
 
 export type SaveStatus = 'saved' | 'saving' | 'error';
 
 export const TopBar: React.FC<{
   activePageId: string | null;
   treeNodes: TreeNodeMeta[];
-  sidebarCollapsed: boolean;
+  prefs: PagePreferences;
+  isFavorite: boolean;
+  updatedAt: string;
+  wordCount: number;
+  canGoBack: boolean;
+  canGoForward: boolean;
   focusMode: boolean;
-  theme: ThemeId;
   saveStatus: SaveStatus;
   exportingPdf: boolean;
-  onToggleSidebar: () => void;
+  onGoBack: () => void;
+  onGoForward: () => void;
+  onNavigatePage: (pageId: string, options?: { newTab?: boolean }) => void;
+  onToggleFavorite: () => void;
+  onUpdatePrefs: (patch: Partial<PagePreferences>) => void;
+  onDuplicatePage: () => void;
+  onMoveToPage: () => void;
+  onDeletePage: () => void;
   onToggleFocusMode: () => void;
-  onToggleTheme: () => void;
-  onNavigatePage: (pageId: string) => void;
-  onOpenSearch: () => void;
   onExportPdf: () => void;
   onExportMarkdown: () => void;
 }> = ({
   activePageId,
   treeNodes,
-  sidebarCollapsed,
+  prefs,
+  isFavorite,
+  updatedAt,
+  wordCount,
+  canGoBack,
+  canGoForward,
   focusMode,
-  theme,
   saveStatus,
   exportingPdf,
-  onToggleSidebar,
-  onToggleFocusMode,
-  onToggleTheme,
+  onGoBack,
+  onGoForward,
   onNavigatePage,
-  onOpenSearch,
+  onToggleFavorite,
+  onUpdatePrefs,
+  onDuplicatePage,
+  onMoveToPage,
+  onDeletePage,
+  onToggleFocusMode,
   onExportPdf,
   onExportMarkdown,
 }) => {
   const [exportOpen, setExportOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const exportRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -81,7 +96,7 @@ export const TopBar: React.FC<{
 
   if (focusMode) {
     return (
-      <div className="no-print fixed top-3 right-4 z-40 flex items-center gap-2 opacity-40 hover:opacity-100 transition-opacity">
+      <div className="no-print fixed top-3 right-4 z-40 flex items-center gap-2 opacity-35 hover:opacity-100 transition-opacity">
         {saveStatus === 'saving' && (
           <span className="text-[11px] text-textMuted">Saving...</span>
         )}
@@ -89,7 +104,7 @@ export const TopBar: React.FC<{
           type="button"
           onClick={onToggleFocusMode}
           title="Exit Focus Mode (Ctrl+Shift+F)"
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-elevated border border-borderSubtle text-xs text-textSecondary hover:text-textPrimary hover:bg-hover transition"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md notion-popover text-xs text-textSecondary hover:text-textPrimary transition"
         >
           <Minimize2 className="w-3.5 h-3.5" />
           <span>Exit Focus</span>
@@ -99,23 +114,35 @@ export const TopBar: React.FC<{
   }
 
   return (
-    <header className="no-print sticky top-0 z-30 h-12 px-3 sm:px-4 bg-canvas/85 backdrop-blur-md border-b border-borderSubtle flex items-center justify-between gap-3 select-none">
-      {/* Left: Sidebar Toggle + Breadcrumb Trail */}
-      <div className="flex items-center gap-1.5 min-w-0">
-        {sidebarCollapsed && (
+    <header className="no-print h-11 px-3 bg-canvas flex items-center justify-between gap-3 select-none shrink-0">
+      {/* Left: History Back/Forward + Breadcrumbs + Locked Pill + Transient Saving */}
+      <div className="flex items-center gap-1 min-w-0">
+        <div className="flex items-center gap-0.5 mr-1 shrink-0">
           <button
             type="button"
-            onClick={onToggleSidebar}
-            title="Show Sidebar (Ctrl+\)"
-            className="p-1.5 rounded-lg text-textSecondary hover:text-textPrimary hover:bg-hover transition shrink-0"
+            disabled={!canGoBack}
+            onClick={onGoBack}
+            title="Go back (Alt+←)"
+            aria-label="Go back"
+            className="p-1 rounded-md text-textSecondary hover:text-textPrimary hover:bg-hover disabled:opacity-30 disabled:pointer-events-none transition"
           >
-            <PanelLeft className="w-4 h-4" />
+            <ArrowLeft className="w-4 h-4" />
           </button>
-        )}
+          <button
+            type="button"
+            disabled={!canGoForward}
+            onClick={onGoForward}
+            title="Go forward (Alt+→)"
+            aria-label="Go forward"
+            className="p-1 rounded-md text-textSecondary hover:text-textPrimary hover:bg-hover disabled:opacity-30 disabled:pointer-events-none transition"
+          >
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        </div>
 
         <nav
           aria-label="Breadcrumb"
-          className="flex items-center gap-1 min-w-0 overflow-hidden text-xs"
+          className="flex items-center gap-0.5 min-w-0 overflow-hidden text-xs"
         >
           {breadcrumbs.map((crumb, idx) => {
             const isLast = idx === breadcrumbs.length - 1;
@@ -126,155 +153,178 @@ export const TopBar: React.FC<{
                 )}
                 <button
                   type="button"
-                  onClick={() => onNavigatePage(crumb.id)}
-                  className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md truncate transition max-w-[180px] sm:max-w-[240px] ${
+                  onClick={(e) =>
+                    onNavigatePage(crumb.id, {
+                      newTab: e.ctrlKey || e.metaKey,
+                    })
+                  }
+                  onAuxClick={(e) => {
+                    if (e.button === 1) {
+                      e.preventDefault();
+                      onNavigatePage(crumb.id, { newTab: true });
+                    }
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-1.5 py-1 rounded-md truncate transition max-w-[160px] sm:max-w-[220px] ${
                     isLast
                       ? 'text-textPrimary font-medium hover:bg-hover'
                       : 'text-textSecondary hover:text-textPrimary hover:bg-hover'
                   }`}
                 >
-                  <PageIconView
-                    icon={crumb.icon}
-                    size="sm"
-                    className="text-accent"
-                  />
-                  <span className="truncate">{crumb.title || 'Untitled'}</span>
+                  {crumb.icon && (
+                    <PageIconView
+                      icon={crumb.icon}
+                      size="sm"
+                      className="text-textMuted"
+                    />
+                  )}
+                  <span className="truncate">
+                    {crumb.title?.trim() || 'Untitled'}
+                  </span>
                 </button>
               </React.Fragment>
             );
           })}
         </nav>
-      </div>
 
-      {/* Right: Transient Saving text + quiet ghost controls */}
-      <div className="flex items-center gap-1 shrink-0">
-        {saveStatus === 'saving' && (
-          <span className="text-[11px] text-textMuted px-1.5">Saving...</span>
-        )}
-        {saveStatus === 'error' && (
-          <span className="text-[11px] text-rose-400 px-1.5">Save error</span>
-        )}
-
-        {/* Quick Search Button */}
-        <button
-          type="button"
-          onClick={onOpenSearch}
-          title="Quick Find (Ctrl+K)"
-          className="p-1.5 rounded-md text-textSecondary hover:text-textPrimary hover:bg-hover transition"
-        >
-          <Search className="w-4 h-4" />
-        </button>
-
-        {/* Focus Mode Toggle */}
-        <button
-          type="button"
-          onClick={onToggleFocusMode}
-          title="Focus Mode (Ctrl+Shift+F)"
-          className="p-1.5 rounded-md text-textSecondary hover:text-textPrimary hover:bg-hover transition"
-        >
-          <Maximize2 className="w-4 h-4" />
-        </button>
-
-        {/* Dark / Light Theme Toggle */}
-        <button
-          type="button"
-          onClick={onToggleTheme}
-          title="Switch theme"
-          className="p-1.5 rounded-md text-textSecondary hover:text-textPrimary hover:bg-hover transition"
-        >
-          {theme === 'dark' ? (
-            <Sun className="w-4 h-4" />
-          ) : (
-            <Moon className="w-4 h-4" />
-          )}
-        </button>
-
-        {/* Quiet Ghost Export Menu */}
-        <div className="relative" ref={exportRef}>
+        {prefs.locked && (
           <button
             type="button"
-            disabled={!activePageId || exportingPdf}
-            onClick={() => setExportOpen((prev) => !prev)}
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs text-textSecondary hover:text-textPrimary hover:bg-hover disabled:opacity-40 transition"
+            onClick={() => onUpdatePrefs({ locked: false })}
+            title="Page is locked — click to unlock"
+            className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] text-textSecondary hover:text-textPrimary hover:bg-hover transition shrink-0"
           >
-            {exportingPdf ? (
-              <>
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                <span>Exporting...</span>
-              </>
-            ) : (
-              <>
-                <Download className="w-3.5 h-3.5" />
-                <span>Export</span>
-                <ChevronDown className="w-3 h-3 opacity-70" />
-              </>
+            <Lock className="w-3 h-3 text-textMuted" />
+            <span>Locked</span>
+          </button>
+        )}
+
+        {saveStatus === 'saving' && (
+          <span className="ml-2 text-[11px] text-textMuted shrink-0">
+            Saving...
+          </span>
+        )}
+        {saveStatus === 'error' && (
+          <span className="ml-2 text-[11px] text-red-400 shrink-0">
+            Save error
+          </span>
+        )}
+      </div>
+
+      {/* Right: Quiet Ghost Controls — Export, ★ Favorite, ••• Page Settings */}
+      {activePageId && (
+        <div className="flex items-center gap-0.5 shrink-0">
+          {/* Quiet Ghost Export */}
+          <div className="relative" ref={exportRef}>
+            <button
+              type="button"
+              disabled={exportingPdf}
+              onClick={() => {
+                setMoreOpen(false);
+                setExportOpen((prev) => !prev);
+              }}
+              className="px-2 py-1 rounded-md text-xs text-textSecondary hover:text-textPrimary hover:bg-hover disabled:opacity-40 transition inline-flex items-center gap-1.5"
+            >
+              {exportingPdf && <Loader2 className="w-3 h-3 animate-spin" />}
+              <span>{exportingPdf ? 'Exporting...' : 'Export'}</span>
+            </button>
+
+            {exportOpen && (
+              <div className="absolute right-0 top-full mt-1.5 z-50 w-56 rounded-xl notion-popover p-1 text-xs text-textPrimary">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setExportOpen(false);
+                    onExportPdf();
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-md hover:bg-hover text-left transition"
+                >
+                  <FileText className="w-3.5 h-3.5 text-textMuted shrink-0" />
+                  <div>
+                    <div className="font-medium">PDF (.pdf)</div>
+                    <div className="text-[11px] text-textSecondary">
+                      Clean paginated print layout
+                    </div>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setExportOpen(false);
+                    onExportMarkdown();
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-md hover:bg-hover text-left transition"
+                >
+                  <FileCode2 className="w-3.5 h-3.5 text-textMuted shrink-0" />
+                  <div>
+                    <div className="font-medium">Markdown (.md)</div>
+                    <div className="text-[11px] text-textSecondary">
+                      Plain text, code & LaTeX
+                    </div>
+                  </div>
+                </button>
+
+                <div className="my-1 border-t border-borderSubtle" />
+
+                <a
+                  href={storage.getPrintPageUrl(activePageId)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setExportOpen(false)}
+                  className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-md hover:bg-hover text-textSecondary hover:text-textPrimary transition"
+                >
+                  <span>Open print preview</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              </div>
             )}
+          </div>
+
+          {/* ★ Favorite Toggle */}
+          <button
+            type="button"
+            onClick={onToggleFavorite}
+            title={isFavorite ? 'Remove from Favorites' : 'Add to Favorites'}
+            aria-label={isFavorite ? 'Remove from Favorites' : 'Add to Favorites'}
+            className="p-1.5 rounded-md text-textSecondary hover:text-textPrimary hover:bg-hover transition"
+          >
+            <Star
+              className={`w-4 h-4 ${
+                isFavorite ? 'text-amber-500 fill-amber-500' : ''
+              }`}
+            />
           </button>
 
-          {exportOpen && activePageId && (
-            <div className="absolute right-0 top-full mt-2 z-50 w-72 rounded-xl bg-elevated border border-borderStrong shadow-2xl p-1.5 text-textPrimary">
-              <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-textMuted">
-                Export for Google NotebookLM
-              </div>
+          {/* ••• Page Settings Menu */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                setExportOpen(false);
+                setMoreOpen((prev) => !prev);
+              }}
+              title="Style, export & more"
+              aria-label="Page settings"
+              className="p-1.5 rounded-md text-textSecondary hover:text-textPrimary hover:bg-hover transition"
+            >
+              <MoreHorizontal className="w-4 h-4" />
+            </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setExportOpen(false);
-                  onExportPdf();
-                }}
-                className="w-full flex items-start gap-2.5 px-2.5 py-2 rounded-lg hover:bg-hover text-left transition"
-              >
-                <div className="w-8 h-8 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-400 flex items-center justify-center shrink-0 mt-0.5">
-                  <FileText className="w-4 h-4" />
-                </div>
-                <div>
-                  <div className="text-xs font-semibold text-textPrimary">
-                    Export Clean PDF (NotebookLM Ready)
-                  </div>
-                  <div className="text-[11px] text-textMuted leading-snug">
-                    Vector text & KaTeX, light academic theme, all ▼ toggles auto-expanded
-                  </div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setExportOpen(false);
-                  onExportMarkdown();
-                }}
-                className="w-full flex items-start gap-2.5 px-2.5 py-2 rounded-lg hover:bg-hover text-left transition"
-              >
-                <div className="w-8 h-8 rounded-lg bg-sky-500/15 border border-sky-500/30 text-sky-400 flex items-center justify-center shrink-0 mt-0.5">
-                  <FileCode2 className="w-4 h-4" />
-                </div>
-                <div>
-                  <div className="text-xs font-semibold text-textPrimary">
-                    Export Clean Markdown (.md)
-                  </div>
-                  <div className="text-[11px] text-textMuted leading-snug">
-                    Preserves headings, fenced code, $LaTeX$, tables & relative ./assets
-                  </div>
-                </div>
-              </button>
-
-              <div className="my-1 border-t border-borderSubtle" />
-
-              <a
-                href={storage.getPrintPageUrl(activePageId)}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => setExportOpen(false)}
-                className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-hover text-xs text-textSecondary hover:text-textPrimary transition"
-              >
-                <span>Open Print View ({activePageId.slice(0, 10)})</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            </div>
-          )}
+            {moreOpen && (
+              <PageSettingsMenu
+                prefs={prefs}
+                updatedAt={updatedAt}
+                wordCount={wordCount}
+                onUpdatePrefs={onUpdatePrefs}
+                onDuplicate={onDuplicatePage}
+                onMoveTo={onMoveToPage}
+                onDelete={onDeletePage}
+                onClose={() => setMoreOpen(false)}
+              />
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </header>
   );
 };
