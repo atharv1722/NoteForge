@@ -27,3 +27,13 @@
 - [x] **Milestone 4 — Code Blocks, KaTeX Math, Tables & Media** — Added HTML/CSS/YAML highlighting & wrap toggle in `CodeBlock.tsx`, borderless display math with anchored portal popover in `MathBlock.tsx`, resizable table columns & Header Col toggle in `TableAndRules.ts`/`TableControls.tsx`/`src/index.css`, right-alignment in `ImageBlock.tsx`, and `/embed` (YouTube + inline PDF preview) in `EmbedBlock.tsx`/`SlashMenu.tsx`.
 - [x] **Verification — Typecheck, Production Build & Clean Commit** — `npx tsc --noEmit` and `npm run build` (`vite build` + `tsc -p tsconfig.server.json`) passed with zero errors; Part 1 Notion shell untouched (`StorageAdapter`, `TabBar`, `Sidebar`, `TopBar`, `PageHeader`, `SettingsModal`, `TrashModal`, `MoveToModal`).
 - [x] **Part 2 UX Fixes** — Synced `+`/`⋮⋮` handle to keyboard cursor (left-gutter hover only) in `BlockHandle.tsx`; replaced top table toolbar with Notion-style inline `+` row/col bars, row/col hover handles + portal menus, and top-right `•••` menu in `TableControls.tsx`/`TableAndRules.ts`/`index.css`; disabled spellcheck, expanded `lowlight` to 28 languages, added VS Code Dark+ palette, auto-indent on `Enter`, auto-dedent on `}`, and smart scoped `Ctrl+A` in `CodeBlock.tsx`/`index.css`.
+
+---
+
+# NoteForge Overhaul — Part 3 Progress (Importer, Exporter & Automated Verify Suite)
+
+## Milestones (Part 3)
+- [x] **Milestone 1 — Native Notion `.zip`, `.md`, & `.csv` Importer (`src/importers/`)** — Installed `jszip`, built `markdownToProseMirror.ts` (YAML frontmatter, UUID stripping, `<details>` toggles, task/nested lists, tables, callouts, math, code blocks, CSV->table), `notionZipImporter.ts` (nested zip unwrap, asset upload via `StorageAdapter`, hierarchy tree, cross-link rewriting), `ImportModal.tsx`, and wired Import into `Sidebar.tsx`, `SettingsModal.tsx`, and `App.tsx`.
+- [ ] **Milestone 2 — NotebookLM-Optimized PDF & Markdown Exporter (`src/exporters/`)**
+- [ ] **Milestone 3 — Automated Verification Suite (`npm run verify`)**
+- [ ] **Verification — Typecheck, Build, Verify Suite & Clean Commit**

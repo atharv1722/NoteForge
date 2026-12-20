@@ -17,7 +17,7 @@ import type {
 } from '../../../shared/types';
 import { storage } from '../../storage';
 
-type SettingsSection = 'appearance' | 'storage' | 'shortcuts';
+type SettingsSection = 'appearance' | 'import' | 'storage' | 'shortcuts';
 
 function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
@@ -47,6 +47,7 @@ export const SettingsModal: React.FC<{
   theme: ThemeId;
   onChangeTheme: (theme: ThemeId) => void;
   onUpdateMeta: (patch: Partial<WorkspaceMeta>) => void;
+  onOpenImportModal: () => void;
   onWorkspaceImported: () => Promise<void>;
   onWorkspaceReset: () => Promise<void>;
   onClose: () => void;
@@ -56,6 +57,7 @@ export const SettingsModal: React.FC<{
   theme,
   onChangeTheme,
   onUpdateMeta,
+  onOpenImportModal,
   onWorkspaceImported,
   onWorkspaceReset,
   onClose,
@@ -138,6 +140,19 @@ export const SettingsModal: React.FC<{
             >
               <Palette className="w-3.5 h-3.5 text-textMuted" />
               <span>Appearance</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSection('import')}
+              className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md text-xs transition ${
+                section === 'import'
+                  ? 'bg-hover text-textPrimary font-medium'
+                  : 'text-textSecondary hover:bg-hover/60 hover:text-textPrimary'
+              }`}
+            >
+              <Upload className="w-3.5 h-3.5 text-textMuted" />
+              <span>Import</span>
             </button>
 
             <button
@@ -296,6 +311,30 @@ export const SettingsModal: React.FC<{
                   </div>
                 </div>
               </>
+            )}
+
+            {section === 'import' && (
+              <div className="space-y-4">
+                <div className="p-4 rounded-xl border border-borderSubtle bg-elevated/50 space-y-2.5">
+                  <div className="font-medium text-textPrimary">
+                    Import Notion Export, Markdown, or CSV
+                  </div>
+                  <p className="text-textSecondary leading-relaxed">
+                    Import full Notion `.zip` exports (nested folders, sub-pages, stripped UUIDs, <code>&lt;details&gt;</code> toggles, math, tables, and relinked images/PDFs) or single `.md` and `.csv` files directly into your active storage backend.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenImportModal();
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-accent text-white font-medium hover:opacity-90 transition"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>Open Import Dialog</span>
+                  </button>
+                </div>
+              </div>
             )}
 
             {section === 'storage' && (

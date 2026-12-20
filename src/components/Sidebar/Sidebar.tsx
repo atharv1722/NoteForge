@@ -15,6 +15,7 @@ import {
   Star,
   StarOff,
   Trash2,
+  Upload,
 } from 'lucide-react';
 import type { TreeNodeMeta } from '../../../shared/types';
 import { PageIconView } from '../Common/PageIconView';
@@ -42,6 +43,7 @@ export const Sidebar: React.FC<{
   ) => void;
   onTrashPage: (pageId: string) => void;
   onOpenSearch: () => void;
+  onOpenImport: () => void;
   onOpenSettings: () => void;
   onOpenTrash: () => void;
 }> = ({
@@ -61,6 +63,7 @@ export const Sidebar: React.FC<{
   onMovePage,
   onTrashPage,
   onOpenSearch,
+  onOpenImport,
   onOpenSettings,
   onOpenTrash,
 }) => {
@@ -690,8 +693,17 @@ export const Sidebar: React.FC<{
         </div>
       </div>
 
-      {/* Quiet Bottom Links: Settings & Trash */}
+      {/* Quiet Bottom Links: Import, Settings & Trash */}
       <div className="p-2 border-t border-borderSubtle space-y-0.5 shrink-0">
+        <button
+          type="button"
+          onClick={onOpenImport}
+          className="w-full flex items-center gap-2 px-2 py-[5px] rounded-md text-[13px] text-textSecondary hover:text-textPrimary hover:bg-hover transition"
+        >
+          <Upload className="w-4 h-4 text-textMuted" />
+          <span>Import</span>
+        </button>
+
         <button
           type="button"
           onClick={onOpenSettings}

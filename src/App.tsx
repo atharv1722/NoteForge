@@ -25,6 +25,7 @@ import { QuickFindModal } from './components/Modals/QuickFindModal';
 import { SettingsModal } from './components/Modals/SettingsModal';
 import { TrashModal } from './components/Modals/TrashModal';
 import { MoveToModal } from './components/Modals/MoveToModal';
+import { ImportModal } from './components/Modals/ImportModal';
 import { ImageLightboxModal } from './components/Modals/ImageLightboxModal';
 import { FilePlus2, Loader2 } from 'lucide-react';
 
@@ -58,6 +59,7 @@ export const WorkspaceApp: React.FC = () => {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const [searchOpen, setSearchOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
   const [moveToPageId, setMoveToPageId] = useState<string | null>(null);
@@ -973,6 +975,7 @@ export const WorkspaceApp: React.FC = () => {
               void handleTrashPage(id);
             }}
             onOpenSearch={() => setSearchOpen(true)}
+            onOpenImport={() => setImportOpen(true)}
             onOpenSettings={() => setSettingsOpen(true)}
             onOpenTrash={() => setTrashOpen(true)}
           />
@@ -1186,9 +1189,27 @@ export const WorkspaceApp: React.FC = () => {
           theme={theme}
           onChangeTheme={handleChangeTheme}
           onUpdateMeta={handleUpdateWorkspaceMeta}
+          onOpenImportModal={() => setImportOpen(true)}
           onWorkspaceImported={handleReloadFullWorkspace}
           onWorkspaceReset={handleWorkspaceReset}
           onClose={() => setSettingsOpen(false)}
+        />
+
+        {/* Notion / Markdown / CSV Importer Modal */}
+        <ImportModal
+          open={importOpen}
+          treeNodes={treeNodes}
+          onImportComplete={async (summary) => {
+            const refreshedTree = await storage.getTree();
+            setTreeNodes(refreshedTree.nodes);
+            showToast(
+              `Imported ${summary.pagesImported} page${summary.pagesImported === 1 ? '' : 's'}${
+                summary.assetsUploaded > 0 ? ` • ${summary.assetsUploaded} assets` : ''
+              }`
+            );
+          }}
+          onOpenPage={(pageId) => handleNavigateTarget(pageId)}
+          onClose={() => setImportOpen(false)}
         />
 
         {/* Trash Modal */}
