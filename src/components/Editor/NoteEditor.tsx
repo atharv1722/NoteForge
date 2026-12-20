@@ -308,7 +308,7 @@ export const NoteEditor: React.FC<{
 
       {!readOnly && !isPrintMode && (
         <>
-          <TableControls editor={editor} />
+          <TableControls editor={editor} containerRef={containerRef} />
           <BlockHandle
             editor={editor}
             containerRef={containerRef}

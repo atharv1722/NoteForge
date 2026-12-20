@@ -40,6 +40,7 @@ export const BlockHandle: React.FC<{
 
   const dropTargetIndexRef = useRef<number | null>(null);
   const handleHoveringRef = useRef<boolean>(false);
+  const gutterOverrideRef = useRef<boolean>(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -80,6 +81,48 @@ export const BlockHandle: React.FC<{
     return list;
   }, [containerRef, editor]);
 
+  const getFocusedTopLevelBlock = useCallback((): BlockInfo | null => {
+    const blocks = computeTopLevelBlocks();
+    if (blocks.length === 0) return null;
+    const selPos = editor.state.selection.from;
+    const found =
+      blocks.find((b) => selPos >= b.pos && selPos < b.pos + b.nodeSize) ??
+      blocks[blocks.length - 1];
+    if (!found) return null;
+    return {
+      index: found.index,
+      pos: found.pos,
+      nodeSize: found.nodeSize,
+      top: found.top,
+    };
+  }, [computeTopLevelBlocks, editor]);
+
+  // Keep '+' and '⋮⋮' synced to the currently focused block (keyboard cursor) by default
+  useEffect(() => {
+    const syncToSelection = () => {
+      if (menuOpen || draggingBlock || handleHoveringRef.current || gutterOverrideRef.current) {
+        return;
+      }
+      const focused = getFocusedTopLevelBlock();
+      if (focused) {
+        setHoveredBlock(focused);
+      }
+    };
+
+    syncToSelection();
+    editor.on('selectionUpdate', syncToSelection);
+    editor.on('update', syncToSelection);
+    editor.on('focus', syncToSelection);
+    window.addEventListener('resize', syncToSelection);
+    return () => {
+      editor.off('selectionUpdate', syncToSelection);
+      editor.off('update', syncToSelection);
+      editor.off('focus', syncToSelection);
+      window.removeEventListener('resize', syncToSelection);
+    };
+  }, [editor, getFocusedTopLevelBlock, menuOpen, draggingBlock]);
+
+  // Only shift to another block when the mouse actively hovers over the left gutter / handle area
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -87,8 +130,22 @@ export const BlockHandle: React.FC<{
     const handleMouseMove = (e: MouseEvent) => {
       if (menuOpen || draggingBlock || handleHoveringRef.current) return;
       const rect = container.getBoundingClientRect();
-      // Only track when cursor is near or inside the editor horizontally (including left gutter)
-      if (e.clientX < rect.left - 64 || e.clientX > rect.right + 16) return;
+      const inLeftGutter =
+        e.clientX >= rect.left - 72 &&
+        e.clientX <= rect.left + 12 &&
+        e.clientY >= rect.top - 8 &&
+        e.clientY <= rect.bottom + 8;
+
+      if (!inLeftGutter) {
+        if (gutterOverrideRef.current) {
+          gutterOverrideRef.current = false;
+          const focused = getFocusedTopLevelBlock();
+          if (focused) setHoveredBlock(focused);
+        }
+        return;
+      }
+
+      gutterOverrideRef.current = true;
       const relY = e.clientY - rect.top;
       const blocks = computeTopLevelBlocks();
       const found = blocks.find(
@@ -104,30 +161,26 @@ export const BlockHandle: React.FC<{
       }
     };
 
-    const handleMouseLeave = (e: MouseEvent) => {
-      if (menuOpen || draggingBlock) return;
-      const rect = container.getBoundingClientRect();
-      // Don't hide immediately if moving into the left gutter handle
-      if (
-        e.clientX >= rect.left - 60 &&
-        e.clientX <= rect.left &&
-        e.clientY >= rect.top &&
-        e.clientY <= rect.bottom
-      ) {
-        return;
-      }
-      if (!handleHoveringRef.current) {
-        setHoveredBlock(null);
-      }
+    const handleMouseLeave = () => {
+      if (menuOpen || draggingBlock || handleHoveringRef.current) return;
+      gutterOverrideRef.current = false;
+      const focused = getFocusedTopLevelBlock();
+      setHoveredBlock(focused);
     };
 
-    container.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mousemove', handleMouseMove);
     container.addEventListener('mouseleave', handleMouseLeave);
     return () => {
-      container.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mousemove', handleMouseMove);
       container.removeEventListener('mouseleave', handleMouseLeave);
     };
-  }, [containerRef, computeTopLevelBlocks, menuOpen, draggingBlock]);
+  }, [
+    containerRef,
+    computeTopLevelBlocks,
+    getFocusedTopLevelBlock,
+    menuOpen,
+    draggingBlock,
+  ]);
 
   useEffect(() => {
     if (!menuOpen) return;

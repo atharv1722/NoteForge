@@ -6,20 +6,32 @@ import {
   ReactNodeViewRenderer,
   type NodeViewProps,
 } from '@tiptap/react';
-import { TextSelection } from '@tiptap/pm/state';
+import { AllSelection, Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import { createLowlight } from 'lowlight';
 import c from 'highlight.js/lib/languages/c';
 import cpp from 'highlight.js/lib/languages/cpp';
-import matlab from 'highlight.js/lib/languages/matlab';
+import csharp from 'highlight.js/lib/languages/csharp';
+import java from 'highlight.js/lib/languages/java';
 import python from 'highlight.js/lib/languages/python';
 import javascript from 'highlight.js/lib/languages/javascript';
 import typescript from 'highlight.js/lib/languages/typescript';
 import xml from 'highlight.js/lib/languages/xml';
 import css from 'highlight.js/lib/languages/css';
-import bash from 'highlight.js/lib/languages/bash';
+import scss from 'highlight.js/lib/languages/scss';
 import sql from 'highlight.js/lib/languages/sql';
+import bash from 'highlight.js/lib/languages/bash';
+import powershell from 'highlight.js/lib/languages/powershell';
 import json from 'highlight.js/lib/languages/json';
 import yaml from 'highlight.js/lib/languages/yaml';
+import markdown from 'highlight.js/lib/languages/markdown';
+import matlab from 'highlight.js/lib/languages/matlab';
+import r from 'highlight.js/lib/languages/r';
+import rust from 'highlight.js/lib/languages/rust';
+import go from 'highlight.js/lib/languages/go';
+import php from 'highlight.js/lib/languages/php';
+import ruby from 'highlight.js/lib/languages/ruby';
+import kotlin from 'highlight.js/lib/languages/kotlin';
+import swift from 'highlight.js/lib/languages/swift';
 import plaintext from 'highlight.js/lib/languages/plaintext';
 import { Check, ChevronDown, Copy, Hash, Search, WrapText } from 'lucide-react';
 import { useWorkspaceContext } from '../../../context/WorkspaceContext';
@@ -27,27 +39,49 @@ import { useWorkspaceContext } from '../../../context/WorkspaceContext';
 export const lowlight = createLowlight();
 lowlight.register('c', c);
 lowlight.register('cpp', cpp);
-lowlight.register('matlab', matlab);
+lowlight.register('csharp', csharp);
+lowlight.register('java', java);
 lowlight.register('python', python);
 lowlight.register('javascript', javascript);
 lowlight.register('typescript', typescript);
+lowlight.register('jsx', javascript);
+lowlight.register('tsx', typescript);
 lowlight.register('html', xml);
+lowlight.register('xml', xml);
 lowlight.register('css', css);
-lowlight.register('bash', bash);
+lowlight.register('scss', scss);
 lowlight.register('sql', sql);
+lowlight.register('bash', bash);
+lowlight.register('powershell', powershell);
 lowlight.register('json', json);
 lowlight.register('yaml', yaml);
+lowlight.register('markdown', markdown);
+lowlight.register('matlab', matlab);
+lowlight.register('r', r);
+lowlight.register('rust', rust);
+lowlight.register('go', go);
+lowlight.register('php', php);
+lowlight.register('ruby', ruby);
+lowlight.register('kotlin', kotlin);
+lowlight.register('swift', swift);
 lowlight.register('plaintext', plaintext);
 
 lowlight.registerAlias({
-  cpp: ['c++', 'cc', 'hpp'],
-  matlab: ['m'],
+  cpp: ['c++', 'cc', 'hpp', 'cxx', 'h'],
+  csharp: ['cs', 'c#'],
   python: ['py'],
-  javascript: ['js'],
-  typescript: ['ts'],
-  html: ['xml', 'svg', 'markup'],
+  javascript: ['js', 'mjs', 'cjs'],
+  typescript: ['ts', 'mts', 'cts'],
+  html: ['htm', 'svg', 'markup'],
   bash: ['sh', 'shell', 'zsh'],
+  powershell: ['ps1', 'ps', 'pwsh'],
   yaml: ['yml'],
+  markdown: ['md'],
+  matlab: ['m', 'octave'],
+  rust: ['rs'],
+  go: ['golang'],
+  ruby: ['rb'],
+  kotlin: ['kt', 'kts'],
   plaintext: ['text', 'txt'],
 });
 
@@ -59,18 +93,36 @@ export interface LanguageOption {
 export const SUPPORTED_LANGUAGES: LanguageOption[] = [
   { value: 'c', label: 'C' },
   { value: 'cpp', label: 'C++' },
-  { value: 'matlab', label: 'MATLAB' },
+  { value: 'csharp', label: 'C#' },
+  { value: 'java', label: 'Java' },
   { value: 'python', label: 'Python' },
   { value: 'javascript', label: 'JavaScript' },
   { value: 'typescript', label: 'TypeScript' },
+  { value: 'jsx', label: 'JSX' },
+  { value: 'tsx', label: 'TSX' },
   { value: 'html', label: 'HTML' },
   { value: 'css', label: 'CSS' },
-  { value: 'bash', label: 'Bash' },
+  { value: 'scss', label: 'SCSS' },
   { value: 'sql', label: 'SQL' },
+  { value: 'bash', label: 'Bash' },
+  { value: 'powershell', label: 'PowerShell' },
   { value: 'json', label: 'JSON' },
   { value: 'yaml', label: 'YAML' },
+  { value: 'xml', label: 'XML' },
+  { value: 'markdown', label: 'Markdown' },
+  { value: 'matlab', label: 'MATLAB' },
+  { value: 'r', label: 'R' },
+  { value: 'rust', label: 'Rust' },
+  { value: 'go', label: 'Go' },
+  { value: 'php', label: 'PHP' },
+  { value: 'ruby', label: 'Ruby' },
+  { value: 'kotlin', label: 'Kotlin' },
+  { value: 'swift', label: 'Swift' },
   { value: 'plaintext', label: 'Plain Text' },
 ];
+
+const INDENT_UNIT = '  ';
+const autoDedentPluginKey = new PluginKey('codeBlockAutoDedent');
 
 const CodeBlockView: React.FC<NodeViewProps> = ({
   node,
@@ -120,7 +172,6 @@ const CodeBlockView: React.FC<NodeViewProps> = ({
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {
-      // Fallback textarea copy
       const ta = document.createElement('textarea');
       ta.value = node.textContent || '';
       document.body.appendChild(ta);
@@ -133,7 +184,10 @@ const CodeBlockView: React.FC<NodeViewProps> = ({
   };
 
   return (
-    <NodeViewWrapper className="noteforge-code-surface noteforge-avoid-break my-3 rounded-xl border border-borderSubtle bg-[var(--code-bg)] overflow-visible">
+    <NodeViewWrapper
+      spellCheck={false}
+      className="noteforge-code-surface noteforge-avoid-break my-3 rounded-xl border border-borderSubtle bg-[var(--code-bg)] overflow-visible"
+    >
       {/* Header Bar */}
       <div
         contentEditable={false}
@@ -159,7 +213,7 @@ const CodeBlockView: React.FC<NodeViewProps> = ({
           )}
 
           {dropdownOpen && !isPrintMode && (
-            <div className="absolute left-0 top-full mt-1.5 z-50 w-48 rounded-xl bg-elevated border border-borderSubtle shadow-2xl p-1.5">
+            <div className="absolute left-0 top-full mt-1.5 z-50 w-52 rounded-xl notion-popover p-1.5">
               <div className="relative mb-1">
                 <Search className="w-3.5 h-3.5 text-textMuted absolute left-2 top-1/2 -translate-y-1/2" />
                 <input
@@ -179,7 +233,7 @@ const CodeBlockView: React.FC<NodeViewProps> = ({
                   className="w-full pl-7 pr-2 py-1 text-xs rounded-md bg-canvas border border-borderSubtle text-textPrimary placeholder:text-textMuted focus:outline-none focus:border-accent"
                 />
               </div>
-              <div className="max-h-48 overflow-y-auto">
+              <div className="max-h-56 overflow-y-auto">
                 {filteredLanguages.map((lang) => (
                   <button
                     key={lang.value}
@@ -278,6 +332,7 @@ const CodeBlockView: React.FC<NodeViewProps> = ({
           </div>
         )}
         <pre
+          spellCheck={false}
           className={`flex-1 m-0 py-3.5 px-4 bg-transparent ${
             wrapLines
               ? 'whitespace-pre-wrap break-words overflow-x-hidden'
@@ -286,6 +341,9 @@ const CodeBlockView: React.FC<NodeViewProps> = ({
         >
           <NodeViewContent
             as="code"
+            spellCheck={false}
+            autoCorrect="off"
+            autoCapitalize="off"
             className={`language-${language} block outline-none ${
               wrapLines ? 'whitespace-pre-wrap break-words' : ''
             }`}
@@ -333,9 +391,101 @@ export const CustomCodeBlock = CodeBlockLowlight.extend({
     };
   },
 
+  addProseMirrorPlugins() {
+    return [
+      ...(this.parent?.() ?? []),
+      new Plugin({
+        key: autoDedentPluginKey,
+        props: {
+          handleTextInput(view, from, to, text) {
+            if (text !== '}') return false;
+            const { state } = view;
+            const { $from } = state.selection;
+            if ($from.parent.type.name !== 'codeBlock') return false;
+
+            const blockStart = $from.start();
+            const blockText = $from.parent.textContent;
+            const relFrom = from - blockStart;
+            const lineStart = blockText.lastIndexOf('\n', Math.max(0, relFrom - 1)) + 1;
+            const beforeCursor = blockText.slice(lineStart, relFrom);
+
+            // Auto-dedent only when typing '}' on a whitespace-only indented line
+            if (/^[ \t]+$/.test(beforeCursor)) {
+              const dedented = beforeCursor.endsWith(INDENT_UNIT)
+                ? beforeCursor.slice(0, -INDENT_UNIT.length)
+                : beforeCursor.endsWith('\t') || beforeCursor.endsWith(' ')
+                ? beforeCursor.slice(0, -1)
+                : beforeCursor;
+              const tr = state.tr.insertText(
+                `${dedented}}`,
+                blockStart + lineStart,
+                to
+              );
+              view.dispatch(tr);
+              return true;
+            }
+            return false;
+          },
+        },
+      }),
+    ];
+  },
+
   addKeyboardShortcuts() {
     return {
       ...this.parent?.(),
+
+      // Smart Ctrl+A / Cmd+A: first press selects entire code block; second press selects whole document
+      'Mod-a': ({ editor }) => {
+        const { state, view } = editor;
+        const { $from, from, to } = state.selection;
+        if ($from.parent.type.name !== 'codeBlock') return false;
+
+        const blockStart = $from.start();
+        const blockEnd = $from.end();
+        const alreadyFullBlock = from === blockStart && to === blockEnd;
+
+        if (alreadyFullBlock) {
+          view.dispatch(state.tr.setSelection(new AllSelection(state.doc)));
+          return true;
+        }
+
+        view.dispatch(
+          state.tr.setSelection(TextSelection.create(state.doc, blockStart, blockEnd))
+        );
+        return true;
+      },
+
+      // VS Code-style auto-indent on Enter inside code blocks
+      Enter: ({ editor }) => {
+        const { state, view } = editor;
+        const { $from, from, to } = state.selection;
+        if ($from.parent.type.name !== 'codeBlock') return false;
+
+        const blockStart = $from.start();
+        const blockText = $from.parent.textContent;
+        const relFrom = from - blockStart;
+        const lineStart = blockText.lastIndexOf('\n', Math.max(0, relFrom - 1)) + 1;
+        const beforeCursor = blockText.slice(lineStart, relFrom);
+
+        const leadingMatch = beforeCursor.match(/^[ \t]*/);
+        const leadingIndent = leadingMatch ? leadingMatch[0] : '';
+        const trimmedBefore = beforeCursor.trimEnd();
+        const shouldIndentMore =
+          trimmedBefore.endsWith('{') ||
+          trimmedBefore.endsWith(':') ||
+          trimmedBefore.endsWith('(') ||
+          trimmedBefore.endsWith('[');
+
+        const nextIndent = shouldIndentMore
+          ? `${leadingIndent}${INDENT_UNIT}`
+          : leadingIndent;
+
+        const tr = state.tr.insertText(`\n${nextIndent}`, from, to);
+        view.dispatch(tr.scrollIntoView());
+        return true;
+      },
+
       Tab: ({ editor }) => {
         if (!editor.isActive('codeBlock')) return false;
         const { state, view } = editor;
@@ -343,7 +493,7 @@ export const CustomCodeBlock = CodeBlockLowlight.extend({
         if ($from.parent.type.name !== 'codeBlock') return false;
 
         if (empty) {
-          view.dispatch(state.tr.insertText('  ', from, to));
+          view.dispatch(state.tr.insertText(INDENT_UNIT, from, to));
           return true;
         }
 
@@ -356,7 +506,7 @@ export const CustomCodeBlock = CodeBlockLowlight.extend({
         const selectedSegment = blockText.slice(lineStart, relTo);
         const indented = selectedSegment
           .split('\n')
-          .map((line) => `  ${line}`)
+          .map((line) => `${INDENT_UNIT}${line}`)
           .join('\n');
 
         const tr = state.tr.insertText(
@@ -394,7 +544,7 @@ export const CustomCodeBlock = CodeBlockLowlight.extend({
         const outdented = segment
           .split('\n')
           .map((line) => {
-            if (line.startsWith('  ')) return line.slice(2);
+            if (line.startsWith(INDENT_UNIT)) return line.slice(INDENT_UNIT.length);
             if (line.startsWith('\t') || line.startsWith(' ')) return line.slice(1);
             return line;
           })

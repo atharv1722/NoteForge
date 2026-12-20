@@ -456,7 +456,8 @@ pre,
    ========================================================= */
 .noteforge-editor .ProseMirror .tableWrapper {
   overflow-x: auto;
-  margin: 0.85rem 0;
+  margin: 1.5rem 0 1.65rem;
+  padding-right: 1.5rem;
 }
 
 .noteforge-editor .ProseMirror table {
@@ -465,6 +466,11 @@ pre,
   table-layout: fixed;
   border: 1px solid var(--border-subtle);
   font-size: 0.92em;
+}
+
+.noteforge-editor .ProseMirror table[data-fit-width='true'] {
+  width: 100% !important;
+  min-width: 100%;
 }
 
 .noteforge-editor .ProseMirror th,
@@ -510,69 +516,118 @@ pre,
 }
 
 /* =========================================================
-   Lowlight / Highlight.js Syntax Palette
+   Lowlight / Highlight.js Syntax Palette (VS Code Dark+ / One Dark)
    ========================================================= */
 .hljs-comment,
 .hljs-quote {
-  color: var(--text-muted);
+  color: #6a9955;
   font-style: italic;
 }
 
 html.dark .hljs-keyword,
 html.dark .hljs-selector-tag,
-html.dark .hljs-built_in,
-html.dark .hljs-type {
-  color: #B48EAD;
-}
-html.dark .hljs-string,
-html.dark .hljs-attr,
-html.dark .hljs-symbol {
-  color: #A3BE8C;
-}
-html.dark .hljs-number,
-html.dark .hljs-literal {
-  color: #D08770;
-}
-html.dark .hljs-title,
-html.dark .hljs-section,
-html.dark .hljs-function {
-  color: #81A1C1;
+html.dark .hljs-doctag {
+  color: #569cd6;
 }
 html.dark .hljs-meta,
+html.dark .hljs-meta .hljs-keyword,
 html.dark .hljs-preprocessor {
-  color: #88C0D0;
+  color: #c586c0;
+}
+html.dark .hljs-meta .hljs-string {
+  color: #ce9178;
+}
+html.dark .hljs-type,
+html.dark .hljs-class .hljs-title,
+html.dark .hljs-title.class_,
+html.dark .hljs-built_in {
+  color: #4ec9b0;
+}
+html.dark .hljs-title,
+html.dark .hljs-title.function_,
+html.dark .hljs-function,
+html.dark .hljs-section {
+  color: #dcdcaa;
+}
+html.dark .hljs-string,
+html.dark .hljs-regexp,
+html.dark .hljs-template-tag {
+  color: #ce9178;
+}
+html.dark .hljs-attr,
+html.dark .hljs-attribute,
+html.dark .hljs-variable,
+html.dark .hljs-template-variable,
+html.dark .hljs-params,
+html.dark .hljs-property {
+  color: #9cdcfe;
+}
+html.dark .hljs-number,
+html.dark .hljs-literal,
+html.dark .hljs-symbol,
+html.dark .hljs-bullet {
+  color: #b5cea8;
+}
+html.dark .hljs-operator,
+html.dark .hljs-punctuation {
+  color: #d4d4d4;
+}
+html.dark .hljs-tag,
+html.dark .hljs-name {
+  color: #569cd6;
+}
+html.dark .hljs-deletion {
+  color: #f44747;
+}
+html.dark .hljs-addition {
+  color: #98c379;
 }
 
+html:not(.dark) .hljs-comment,
+html:not(.dark) .hljs-quote,
+.noteforge-print-root .hljs-comment {
+  color: #008000;
+  font-style: italic;
+}
 html:not(.dark) .hljs-keyword,
 html:not(.dark) .hljs-selector-tag,
-html:not(.dark) .hljs-built_in,
+.noteforge-print-root .hljs-keyword {
+  color: #0000ff;
+}
+html:not(.dark) .hljs-meta,
+html:not(.dark) .hljs-preprocessor,
+.noteforge-print-root .hljs-meta {
+  color: #af00db;
+}
 html:not(.dark) .hljs-type,
-.noteforge-print-root .hljs-keyword,
-.noteforge-print-root .hljs-built_in,
-.noteforge-print-root .hljs-type {
-  color: #7C3AED;
+html:not(.dark) .hljs-built_in,
+html:not(.dark) .hljs-title.class_,
+.noteforge-print-root .hljs-type,
+.noteforge-print-root .hljs-built_in {
+  color: #267f99;
+}
+html:not(.dark) .hljs-title,
+html:not(.dark) .hljs-title.function_,
+html:not(.dark) .hljs-function,
+.noteforge-print-root .hljs-title,
+.noteforge-print-root .hljs-function {
+  color: #795e26;
 }
 html:not(.dark) .hljs-string,
-html:not(.dark) .hljs-attr,
-.noteforge-print-root .hljs-string,
-.noteforge-print-root .hljs-attr {
-  color: #2F7D4E;
+html:not(.dark) .hljs-meta .hljs-string,
+.noteforge-print-root .hljs-string {
+  color: #a31515;
 }
 html:not(.dark) .hljs-number,
 html:not(.dark) .hljs-literal,
 .noteforge-print-root .hljs-number,
 .noteforge-print-root .hljs-literal {
-  color: #B45309;
+  color: #098658;
 }
-html:not(.dark) .hljs-title,
-html:not(.dark) .hljs-function,
-.noteforge-print-root .hljs-title,
-.noteforge-print-root .hljs-function {
-  color: #2383E2;
-}
-html:not(.dark) .hljs-meta,
-.noteforge-print-root .hljs-meta {
-  color: #0369A1;
+html:not(.dark) .hljs-attr,
+html:not(.dark) .hljs-variable,
+.noteforge-print-root .hljs-attr {
+  color: #001080;
 }
 
 /* =========================================================

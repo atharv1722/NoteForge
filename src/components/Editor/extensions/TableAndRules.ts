@@ -4,7 +4,19 @@ import TableRow from '@tiptap/extension-table-row';
 import TableHeader from '@tiptap/extension-table-header';
 import TableCell from '@tiptap/extension-table-cell';
 
-export const CustomTable = Table.configure({
+export const CustomTable = Table.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      fitWidth: {
+        default: false,
+        parseHTML: (el) => el.getAttribute('data-fit-width') === 'true',
+        renderHTML: (attrs) =>
+          attrs.fitWidth ? { 'data-fit-width': 'true' } : {},
+      },
+    };
+  },
+}).configure({
   resizable: true,
   allowTableNodeSelection: true,
 });
