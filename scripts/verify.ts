@@ -140,6 +140,39 @@ BFS and DFS traversal notes.
   return { zipPath, buffer };
 }
 
+async function createNestedNotionZip(): Promise<string> {
+  const inner = new JSZip();
+  inner.file(
+    'Nested Note aabbccddeeff00112233445566778899.md',
+    '# Nested Note aabbccddeeff00112233445566778899\n\nUnwrapped 2 levels deep.'
+  );
+  const innerBuf = await inner.generateAsync({ type: 'nodebuffer' });
+
+  const mid = new JSZip();
+  mid.file('Export-inner.zip', innerBuf);
+  mid.file('.DS_Store', 'junk');
+  const midBuf = await mid.generateAsync({ type: 'nodebuffer' });
+
+  const outer = new JSZip();
+  outer.file('ExportBlock-1234.zip', midBuf);
+  outer.file('__MACOSX/._ExportBlock-1234.zip', 'junk');
+  const outerBuf = await outer.generateAsync({ type: 'nodebuffer' });
+
+  const nestedPath = path.join(os.tmpdir(), `noteforge-nested-${Date.now()}.zip`);
+  fs.writeFileSync(nestedPath, outerBuf);
+  return nestedPath;
+}
+
+async function createHtmlOnlyZip(): Promise<string> {
+  const zip = new JSZip();
+  zip.file('My Notion Page 11223344556677889900aabbccddeeff.html', '<html><body><h1>HTML export</h1></body></html>');
+  zip.file('image.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#888"/></svg>');
+  const buf = await zip.generateAsync({ type: 'nodebuffer' });
+  const htmlZipPath = path.join(os.tmpdir(), `noteforge-html-${Date.now()}.zip`);
+  fs.writeFileSync(htmlZipPath, buf);
+  return htmlZipPath;
+}
+
 async function runUnitChecks(): Promise<void> {
   // 1. UUID Stripping
   const stripped = stripNotionUuid('Lecture Notes 1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d.md');
@@ -267,7 +300,11 @@ def fft(x):
   );
 }
 
-async function runBrowserE2E(zipPath: string): Promise<void> {
+async function runBrowserE2E(
+  zipPath: string,
+  nestedZipPath: string,
+  htmlZipPath: string
+): Promise<void> {
   const distDir = path.resolve('dist');
   if (!fs.existsSync(path.join(distDir, 'index.html'))) {
     record('Browser E2E (dist/ build exists)', false, 'Run npm run build first');
@@ -429,6 +466,34 @@ async function runBrowserE2E(zipPath: string): Promise<void> {
     const slashVisible = await page.getByText('Table of Contents').isVisible().catch(() => false);
     record('E2E slash menu opens cleanly', slashVisible, slashVisible ? 'menu visible' : 'not visible');
 
+    // 6b. Regression: 2-level nested zip unwrapping (with .DS_Store & __MACOSX)
+    await page.getByRole('button', { name: 'Import', exact: true }).click();
+    await page.locator('input[type="file"][accept*=".zip"]').setInputFiles(nestedZipPath);
+    await page.getByText(/Import complete/i).waitFor({ timeout: 10000 });
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    await page.waitForTimeout(250);
+    const sidebarAfterNested = await page.locator('aside').innerText();
+    const nestedOk = sidebarAfterNested.includes('Nested Note');
+    record(
+      'E2E nested 2-level .zip unwrap',
+      nestedOk,
+      nestedOk ? 'Nested Note found in sidebar' : 'Nested Note missing'
+    );
+
+    // 6c. Regression: HTML-only Notion export shows warning & Done closes modal
+    await page.getByRole('button', { name: 'Import', exact: true }).click();
+    await page.locator('input[type="file"][accept*=".zip"]').setInputFiles(htmlZipPath);
+    await page.getByText(/Import complete/i).waitFor({ timeout: 10000 });
+    const warnVisible = await page.getByText(/Markdown & CSV/i).isVisible().catch(() => false);
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    await page.waitForTimeout(200);
+    const modalClosed = !(await page.getByText(/Import from Notion \/ Files/i).isVisible().catch(() => false));
+    record(
+      'E2E HTML export warning & Done button closes modal',
+      warnVisible && modalClosed,
+      `warnVisible=${warnVisible}, modalClosed=${modalClosed}`
+    );
+
     // Zero runtime errors
     record(
       'E2E zero console/page errors',
@@ -446,12 +511,14 @@ async function runBrowserE2E(zipPath: string): Promise<void> {
 async function main(): Promise<void> {
   console.log('\nNoteForge Automated Verification Suite\n' + '='.repeat(40));
   const { zipPath } = await createMockNotionZip();
+  const nestedZipPath = await createNestedNotionZip();
+  const htmlZipPath = await createHtmlOnlyZip();
   try {
     await runUnitChecks();
-    await runBrowserE2E(zipPath);
+    await runBrowserE2E(zipPath, nestedZipPath, htmlZipPath);
   } finally {
-    if (fs.existsSync(zipPath)) {
-      fs.unlinkSync(zipPath);
+    for (const p of [zipPath, nestedZipPath, htmlZipPath]) {
+      if (fs.existsSync(p)) fs.unlinkSync(p);
     }
   }
 

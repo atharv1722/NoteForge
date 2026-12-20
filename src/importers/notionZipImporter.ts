@@ -89,19 +89,62 @@ function getBaseName(path: string): string {
   return parts[parts.length - 1] ?? path;
 }
 
-/**
- * Unwraps Notion's nested Export-xxx.zip -> Export-xxx.zip archives automatically.
- */
-async function loadZipRecursively(file: File): Promise<JSZip> {
-  const outer = await JSZip.loadAsync(file);
-  const entries = Object.values(outer.files).filter(
-    (f) => !f.dir && !f.name.startsWith('__MACOSX/')
-  );
-  if (entries.length === 1 && /\.zip$/i.test(entries[0].name)) {
-    const innerBlob = await entries[0].async('blob');
-    return JSZip.loadAsync(innerBlob);
+interface FlattenedZipEntry {
+  path: string;
+  entry: JSZip.JSZipObject;
+}
+
+function isIgnoredZipPath(rawPath: string): boolean {
+  const norm = rawPath.replace(/\\/g, '/');
+  if (norm.includes('__MACOSX/')) return true;
+  const base = getBaseName(norm);
+  if (!base || base === '.DS_Store' || base.startsWith('._') || base.startsWith('.')) {
+    return true;
   }
-  return outer;
+  return false;
+}
+
+/**
+ * Recursively unwraps nested Notion `.zip` archives (e.g. `ExportBlock-*.zip` or
+ * multi-level `*.zip` inside the uploaded zip) up to `maxDepth` levels deep.
+ */
+async function collectZipFilesRecursively(
+  source: File | Blob | ArrayBuffer,
+  prefix = '',
+  depth = 0,
+  maxDepth = 3
+): Promise<FlattenedZipEntry[]> {
+  const zip = await JSZip.loadAsync(source);
+  const collected: FlattenedZipEntry[] = [];
+  const entries = Object.values(zip.files).filter(
+    (f) => !f.dir && !isIgnoredZipPath(f.name)
+  );
+
+  for (const entry of entries) {
+    const normName = entry.name.replace(/\\/g, '/').replace(/^\/+/, '');
+    const fullPath = prefix ? `${prefix}/${normName}` : normName;
+
+    if (/\.zip$/i.test(normName) && depth < maxDepth) {
+      try {
+        const innerBuffer = await entry.async('arraybuffer');
+        const innerDir = getDirName(fullPath);
+        const unwrapped = await collectZipFilesRecursively(
+          innerBuffer,
+          innerDir,
+          depth + 1,
+          maxDepth
+        );
+        collected.push(...unwrapped);
+        continue;
+      } catch {
+        // Corrupt or non-zip file — fall through and treat as a normal asset
+      }
+    }
+
+    collected.push({ path: fullPath, entry });
+  }
+
+  return collected;
 }
 
 function rewriteInternalLinksInAst(
@@ -240,20 +283,26 @@ export async function importNotionZipFile(
   const warnings: string[] = [];
 
   onProgress?.({ stage: 'reading', message: `Opening ${file.name}...`, current: 0, total: 1 });
-  const zip = await loadZipRecursively(file);
+  const allFiles = await collectZipFilesRecursively(file, '', 0, 3);
 
-  const allFiles = Object.values(zip.files).filter(
-    (entry) =>
-      !entry.dir &&
-      !entry.name.startsWith('__MACOSX/') &&
-      !getBaseName(entry.name).startsWith('.')
-  );
-
-  // Strip common single top-level wrapper folder if present
-  const mdAndCsvFiles = allFiles.filter((f) => /\.(md|markdown|csv)$/i.test(f.name));
+  const mdAndCsvFiles = allFiles.filter((f) => /\.(md|markdown|csv)$/i.test(f.path));
+  const htmlFiles = allFiles.filter((f) => /\.(html|htm)$/i.test(f.path));
   const assetFiles = allFiles.filter(
-    (f) => ASSET_EXT_RE.test(f.name) && !/\.(md|markdown|csv)$/i.test(f.name)
+    (f) =>
+      ASSET_EXT_RE.test(f.path) &&
+      !/\.(md|markdown|csv|html|htm|zip)$/i.test(f.path)
   );
+
+  // Warn clearly if this looks like a Notion HTML export instead of Markdown & CSV
+  if (mdAndCsvFiles.length === 0 && htmlFiles.length > 0) {
+    warnings.push(
+      `No .md or .csv pages found — detected ${htmlFiles.length} HTML file${htmlFiles.length === 1 ? '' : 's'}. If this is a Notion export, re-export using Format: Markdown & CSV rather than HTML.`
+    );
+  } else if (mdAndCsvFiles.length === 0 && assetFiles.length > 0) {
+    warnings.push(
+      'No .md or .csv pages found. If this is a Notion export, make sure you exported as Markdown & CSV rather than HTML.'
+    );
+  }
 
   // Pass 1: Upload all binary assets through StorageAdapter
   const assetByPath = new Map<string, AssetUploadResponse>();
@@ -261,8 +310,8 @@ export async function importNotionZipFile(
   let assetsUploaded = 0;
 
   for (let i = 0; i < assetFiles.length; i++) {
-    const entry = assetFiles[i];
-    const baseName = getBaseName(entry.name);
+    const { path: entryPath, entry } = assetFiles[i];
+    const baseName = getBaseName(entryPath);
     onProgress?.({
       stage: 'assets',
       message: `Uploading asset ${i + 1}/${assetFiles.length}: ${baseName}`,
@@ -278,8 +327,8 @@ export async function importNotionZipFile(
       const assetFile = new File([blob], baseName, { type: mime });
       const uploaded = await storage.uploadAsset(assetFile);
 
-      assetByPath.set(entry.name.replace(/\\/g, '/').toLowerCase(), uploaded);
-      assetByPath.set(safeDecode(entry.name).replace(/\\/g, '/').toLowerCase(), uploaded);
+      assetByPath.set(entryPath.replace(/\\/g, '/').toLowerCase(), uploaded);
+      assetByPath.set(safeDecode(entryPath).replace(/\\/g, '/').toLowerCase(), uploaded);
       assetByName.set(baseName.toLowerCase(), uploaded);
       assetByName.set(safeDecode(baseName).toLowerCase(), uploaded);
       assetsUploaded++;
@@ -292,10 +341,10 @@ export async function importNotionZipFile(
 
   // Pass 2: Sort pages shallow-first so parent pages exist before children
   const sortedDocs = [...mdAndCsvFiles].sort((a, b) => {
-    const depthA = a.name.split('/').length;
-    const depthB = b.name.split('/').length;
+    const depthA = a.path.split('/').length;
+    const depthB = b.path.split('/').length;
     if (depthA !== depthB) return depthA - depthB;
-    return a.name.localeCompare(b.name);
+    return a.path.localeCompare(b.path);
   });
 
   // Track folder path -> parent pageId
@@ -333,8 +382,8 @@ export async function importNotionZipFile(
   };
 
   for (let i = 0; i < sortedDocs.length; i++) {
-    const entry = sortedDocs[i];
-    const normPath = entry.name.replace(/\\/g, '/');
+    const { path: entryPath, entry } = sortedDocs[i];
+    const normPath = entryPath.replace(/\\/g, '/');
     const dir = getDirName(normPath);
     const baseName = getBaseName(normPath);
     const isCsv = /\.csv$/i.test(baseName);

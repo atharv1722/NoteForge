@@ -42,11 +42,16 @@ export const ImportModal: React.FC<{
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !busy) onClose();
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        if (!busy || summary) {
+          onClose();
+        }
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, busy, onClose]);
+  }, [open, busy, summary, onClose]);
 
   if (!open) return null;
 
@@ -235,6 +240,16 @@ export const ImportModal: React.FC<{
                     <div className="text-[11px] text-textMuted">Links</div>
                   </div>
                 </div>
+                {summary.pagesImported === 0 &&
+                  summary.assetsUploaded > 0 &&
+                  !summary.warnings.some((w) => w.includes('Markdown & CSV')) && (
+                    <div className="mt-2 p-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-300 text-[11px] flex items-start gap-2">
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                      <span>
+                        No <code>.md</code> or <code>.csv</code> pages found. If this is a Notion export, make sure you exported as <strong>Markdown &amp; CSV</strong> rather than HTML.
+                      </span>
+                    </div>
+                  )}
                 {summary.warnings.length > 0 && (
                   <div className="mt-2 p-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-300 text-[11px] space-y-1 max-h-24 overflow-y-auto">
                     {summary.warnings.map((w, idx) => (
@@ -269,7 +284,11 @@ export const ImportModal: React.FC<{
                 )}
                 <button
                   type="button"
-                  onClick={onClose}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setBusy(false);
+                    onClose();
+                  }}
                   className="px-3 py-1.5 rounded-md bg-hover hover:bg-active text-textPrimary font-medium transition"
                 >
                   Done
