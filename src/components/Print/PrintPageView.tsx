@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import type { PageDocument, TreeNodeMeta } from '../../../shared/types';
-import { apiClient } from '../../api/client';
+import { storage } from '../../storage';
 import { WorkspaceProvider } from '../../context/WorkspaceContext';
 import { PageHeader } from '../PageHeader/PageHeader';
 import { NoteEditor } from '../Editor/NoteEditor';
@@ -33,8 +33,8 @@ export const PrintPageView: React.FC<{ pageId: string }> = ({ pageId }) => {
     async function load() {
       try {
         const [loadedPage, loadedTree] = await Promise.all([
-          apiClient.getPage(pageId),
-          apiClient.getTree(),
+          storage.getPage(pageId),
+          storage.getTree(),
         ]);
         if (cancelled) return;
         setPage(loadedPage);

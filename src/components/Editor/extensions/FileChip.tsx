@@ -15,7 +15,7 @@ import {
   Paperclip,
   Trash2,
 } from 'lucide-react';
-import { apiClient } from '../../../api/client';
+import { storage, useResolvedAssetUrl } from '../../../storage';
 import { useWorkspaceContext } from '../../../context/WorkspaceContext';
 
 function formatBytes(bytes: number): string {
@@ -33,6 +33,7 @@ const FileChipView: React.FC<NodeViewProps> = ({
 }) => {
   const { isPrintMode } = useWorkspaceContext();
   const url = String(node.attrs.url || '');
+  const resolvedUrl = useResolvedAssetUrl(url);
   const filename = String(node.attrs.filename || '');
   const size = Number(node.attrs.size || 0);
   const mimeType = String(node.attrs.mimeType || '');
@@ -43,7 +44,7 @@ const FileChipView: React.FC<NodeViewProps> = ({
   const handleUpload = async (file: File) => {
     setUploading(true);
     try {
-      const saved = await apiClient.uploadAsset(file);
+      const saved = await storage.uploadAsset(file);
       updateAttributes({
         url: saved.url,
         filename: file.name,
@@ -134,8 +135,8 @@ const FileChipView: React.FC<NodeViewProps> = ({
       <div
         contentEditable={false}
         onClick={() => {
-          if (!isPrintMode) {
-            window.open(url, '_blank', 'noopener,noreferrer');
+          if (!isPrintMode && (resolvedUrl || url)) {
+            window.open(resolvedUrl || url, '_blank', 'noopener,noreferrer');
           }
         }}
         className="group/chip flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border border-borderSubtle bg-elevated/80 hover:bg-hover hover:border-borderStrong cursor-pointer transition select-none"
@@ -165,7 +166,7 @@ const FileChipView: React.FC<NodeViewProps> = ({
         {!isPrintMode && (
           <div className="no-print flex items-center gap-1 shrink-0">
             <a
-              href={url}
+              href={resolvedUrl || url}
               target="_blank"
               rel="noopener noreferrer"
               onClick={(e) => e.stopPropagation()}
@@ -175,7 +176,7 @@ const FileChipView: React.FC<NodeViewProps> = ({
               <ExternalLink className="w-4 h-4" />
             </a>
             <a
-              href={url}
+              href={resolvedUrl || url}
               download={filename}
               onClick={(e) => e.stopPropagation()}
               title="Download file"

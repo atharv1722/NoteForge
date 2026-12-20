@@ -11,17 +11,24 @@ import {
 } from '../pdfExporter.js';
 import {
   createPage,
+  deleteUploadedAsset,
   duplicatePage,
   emptyTrash,
+  exportWorkspaceBundle,
+  getMeta,
   getPage,
   getSettings,
+  getStorageStatus,
   getTree,
+  importWorkspaceBundle,
   moveTreeNode,
   permanentlyDeletePage,
+  resetWorkspaceToBlank,
   restorePage,
   saveUploadedAsset,
   searchWorkspace,
   trashPage,
+  updateMeta,
   updatePage,
   updateSettings,
   WORKSPACE_DIR,
@@ -30,7 +37,7 @@ import {
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
-    fileSize: 100 * 1024 * 1024, // 100 MB offline local asset support
+    fileSize: 100 * 1024 * 1024,
   },
 });
 
@@ -65,17 +72,48 @@ function checkPortAlive(port: number): Promise<boolean> {
   });
 }
 
-export function createApiRouter(getServerPort: () => number, hasBuiltDist: () => boolean) {
+export function createApiRouter(
+  getServerPort: () => number,
+  hasBuiltDist: () => boolean
+) {
   const router = express.Router();
 
   router.get('/health', (_req: Request, res: Response) => {
     const chromePath = detectChromiumExecutable();
     res.json({
       status: 'ok',
+      mode: 'local-disk',
       chromiumAvailable: Boolean(chromePath),
       chromiumExecutable: chromePath ? 'detected' : null,
       workspaceDir: WORKSPACE_DIR,
     });
+  });
+
+  router.get('/storage/status', async (_req: Request, res: Response) => {
+    try {
+      const status = await getStorageStatus();
+      res.json(status);
+    } catch (err) {
+      res.status(500).json({ error: String(err) });
+    }
+  });
+
+  router.get('/meta', async (_req: Request, res: Response) => {
+    try {
+      const meta = await getMeta();
+      res.json(meta);
+    } catch (err) {
+      res.status(500).json({ error: String(err) });
+    }
+  });
+
+  router.put('/meta', async (req: Request, res: Response) => {
+    try {
+      const meta = await updateMeta(req.body ?? {});
+      res.json(meta);
+    } catch (err) {
+      res.status(500).json({ error: String(err) });
+    }
   });
 
   router.get('/settings', async (_req: Request, res: Response) => {
@@ -226,6 +264,44 @@ export function createApiRouter(getServerPort: () => number, hasBuiltDist: () =>
       }
     }
   );
+
+  router.delete('/assets/:filename', async (req: Request, res: Response) => {
+    try {
+      await deleteUploadedAsset(String(req.params.filename));
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(400).json({ error: String(err) });
+    }
+  });
+
+  router.get('/workspace/export', async (_req: Request, res: Response) => {
+    try {
+      const bundle = await exportWorkspaceBundle();
+      res.json(bundle);
+    } catch (err) {
+      res.status(500).json({ error: String(err) });
+    }
+  });
+
+  router.post('/workspace/import', async (req: Request, res: Response) => {
+    try {
+      const result = await importWorkspaceBundle(req.body);
+      res.json(result);
+    } catch (err) {
+      res.status(400).json({
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  });
+
+  router.post('/workspace/reset', async (_req: Request, res: Response) => {
+    try {
+      const result = await resetWorkspaceToBlank();
+      res.json(result);
+    } catch (err) {
+      res.status(500).json({ error: String(err) });
+    }
+  });
 
   router.get('/backup', (_req: Request, res: Response) => {
     const dateStamp = new Date().toISOString().slice(0, 10);

@@ -6,7 +6,7 @@ import type {
   ThemeId,
   TreeNodeMeta,
 } from '../shared/types';
-import { apiClient, IS_STATIC_DEMO } from './api/client';
+import { storage } from './storage';
 import { applyThemeToDocument } from './theme/themeEngine';
 import { WorkspaceProvider } from './context/WorkspaceContext';
 import { Sidebar } from './components/Sidebar/Sidebar';
@@ -70,11 +70,11 @@ export const WorkspaceApp: React.FC = () => {
 
     setSaveStatus('saving');
     try {
-      const { tree } = await apiClient.updatePage(pending.pageId, pending.patch);
+      const { tree } = await storage.updatePage(pending.pageId, pending.patch);
       setTreeNodes(tree.nodes);
       setSaveStatus('saved');
     } catch (err) {
-      console.error('Atomic disk save error:', err);
+      console.error('Storage save error:', err);
       setSaveStatus('error');
     }
   }, []);
@@ -119,17 +119,15 @@ export const WorkspaceApp: React.FC = () => {
     async (pageId: string) => {
       await flushPendingSave();
       try {
-        const doc = await apiClient.getPage(pageId);
+        const doc = await storage.getPage(pageId);
         setActivePage(doc);
-        document.title = `${doc.title || 'Untitled'} — NoteForge Local`;
-        if (IS_STATIC_DEMO) {
-          const url = new URL(window.location.href);
-          url.searchParams.set('page', pageId);
-          window.history.replaceState(null, '', url.toString());
-        } else {
-          window.history.replaceState(null, '', `/page/${encodeURIComponent(pageId)}`);
-        }
-        void apiClient.updateSettings({ lastActivePageId: pageId });
+        document.title = doc.title || 'Untitled';
+        const url = new URL(window.location.href);
+        url.searchParams.set('page', pageId);
+        window.history.replaceState(null, '', url.toString());
+        void storage.updatePage(pageId, {
+          lastOpenedAt: new Date().toISOString(),
+        });
       } catch (err) {
         console.error('Failed to load page:', err);
       }
@@ -142,31 +140,36 @@ export const WorkspaceApp: React.FC = () => {
     let cancelled = false;
     async function init() {
       try {
-        const [tree, settings] = await Promise.all([
-          apiClient.getTree(),
-          apiClient.getSettings(),
+        await storage.init();
+        const [tree, meta] = await Promise.all([
+          storage.getTree(),
+          storage.getMeta(),
         ]);
         if (cancelled) return;
 
         setTreeNodes(tree.nodes);
-        setTheme(settings.theme || 'dark');
+        setTheme(meta.theme || 'dark');
+        setSidebarCollapsed(Boolean(meta.sidebarCollapsed));
 
         const queryPageId = new URLSearchParams(window.location.search).get('page');
         const urlMatch = window.location.pathname.match(/^\/page\/([^/]+)/);
         const requestedId = queryPageId ?? (urlMatch ? decodeURIComponent(urlMatch[1]) : null);
         const activeCandidates = tree.nodes.filter((n) => !n.isTrashed);
+        const activeTabTarget = meta.openTabs.find(
+          (t) => t.id === meta.activeTabId
+        )?.target;
 
         const initialTarget =
           activeCandidates.find((n) => n.id === requestedId)?.id ??
-          activeCandidates.find((n) => n.id === settings.lastActivePageId)?.id ??
+          activeCandidates.find((n) => n.id === activeTabTarget)?.id ??
           activeCandidates[0]?.id ??
           null;
 
         if (initialTarget) {
-          const doc = await apiClient.getPage(initialTarget);
+          const doc = await storage.getPage(initialTarget);
           if (!cancelled) {
             setActivePage(doc);
-            document.title = `${doc.title || 'Untitled'} — NoteForge Local`;
+            document.title = doc.title || 'Untitled';
           }
         }
       } catch (err) {
@@ -215,15 +218,15 @@ export const WorkspaceApp: React.FC = () => {
   }, [flushPendingSave]);
 
   const handleToggleTheme = () => {
-    const next = theme === 'dark' ? 'light' : 'dark';
+    const next: ThemeId = theme === 'dark' ? 'light' : 'dark';
     setTheme(next);
-    void apiClient.updateSettings({ theme: next });
+    void storage.updateMeta({ theme: next });
   };
 
   const handleCreatePage = async (parentId: string | null) => {
     await flushPendingSave();
     try {
-      const { page, tree } = await apiClient.createPage({
+      const { page, tree } = await storage.createPage({
         parentId,
         title: '',
         icon: '',
@@ -231,13 +234,9 @@ export const WorkspaceApp: React.FC = () => {
       });
       setTreeNodes(tree.nodes);
       setActivePage(page);
-      if (IS_STATIC_DEMO) {
-        const url = new URL(window.location.href);
-        url.searchParams.set('page', page.id);
-        window.history.replaceState(null, '', url.toString());
-      } else {
-        window.history.replaceState(null, '', `/page/${encodeURIComponent(page.id)}`);
-      }
+      const url = new URL(window.location.href);
+      url.searchParams.set('page', page.id);
+      window.history.replaceState(null, '', url.toString());
     } catch (err) {
       console.error('Create page failed:', err);
     }
@@ -251,7 +250,7 @@ export const WorkspaceApp: React.FC = () => {
       prev.map((n) => (n.id === pageId ? { ...n, title: newTitle } : n))
     );
     try {
-      const { tree } = await apiClient.updatePage(pageId, { title: newTitle });
+      const { tree } = await storage.updatePage(pageId, { title: newTitle });
       setTreeNodes(tree.nodes);
     } catch (err) {
       console.error('Rename failed:', err);
@@ -261,10 +260,10 @@ export const WorkspaceApp: React.FC = () => {
   const handleDuplicatePage = async (pageId: string) => {
     await flushPendingSave();
     try {
-      const { page, tree } = await apiClient.duplicatePage(pageId);
+      const { page, tree } = await storage.duplicatePage(pageId);
       setTreeNodes(tree.nodes);
       setActivePage(page);
-      showToast(`Duplicated "${page.title}"`);
+      showToast(`Duplicated "${page.title || 'Untitled'}"`);
     } catch (err) {
       console.error('Duplicate page failed:', err);
     }
@@ -276,7 +275,7 @@ export const WorkspaceApp: React.FC = () => {
     newIndex: number
   ) => {
     try {
-      const { tree } = await apiClient.movePage(pageId, newParentId, newIndex);
+      const { tree } = await storage.movePage(pageId, newParentId, newIndex);
       setTreeNodes(tree.nodes);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Unable to move page');
@@ -286,7 +285,7 @@ export const WorkspaceApp: React.FC = () => {
   const handleTrashPage = async (pageId: string) => {
     await flushPendingSave();
     try {
-      const { tree } = await apiClient.trashPage(pageId);
+      const { tree } = await storage.trashPage(pageId);
       setTreeNodes(tree.nodes);
 
       const remaining = tree.nodes.filter((n) => !n.isTrashed);
@@ -305,7 +304,7 @@ export const WorkspaceApp: React.FC = () => {
 
   const handleRestorePage = async (pageId: string) => {
     try {
-      const { tree } = await apiClient.restorePage(pageId);
+      const { tree } = await storage.restorePage(pageId);
       setTreeNodes(tree.nodes);
       if (!activePage) {
         await loadAndSelectPage(pageId);
@@ -318,7 +317,7 @@ export const WorkspaceApp: React.FC = () => {
 
   const handlePermanentDelete = async (pageId: string) => {
     try {
-      const { tree } = await apiClient.permanentlyDeletePage(pageId);
+      const { tree } = await storage.permanentlyDeletePage(pageId);
       setTreeNodes(tree.nodes);
     } catch (err) {
       console.error('Permanent delete failed:', err);
@@ -327,9 +326,9 @@ export const WorkspaceApp: React.FC = () => {
 
   const handleEmptyTrash = async () => {
     try {
-      const { tree } = await apiClient.emptyTrash();
+      const { tree } = await storage.emptyTrash();
       setTreeNodes(tree.nodes);
-      showToast('Emptied Trash permanently');
+      showToast('Emptied Trash');
     } catch (err) {
       console.error('Empty trash failed:', err);
     }
@@ -343,11 +342,11 @@ export const WorkspaceApp: React.FC = () => {
     await flushPendingSave();
     setExportingPdf(true);
     try {
-      const result = await apiClient.exportPdf(id, title);
+      const result = await storage.exportPagePdf(id, title);
       if (result.mode === 'downloaded') {
-        showToast('Exported NotebookLM-ready vector PDF');
+        showToast('Exported PDF');
       } else {
-        showToast('Opened print view for browser PDF save');
+        showToast('Opened print view');
       }
     } catch (err) {
       showToast(
@@ -361,15 +360,15 @@ export const WorkspaceApp: React.FC = () => {
   const handleExportMarkdown = async () => {
     if (!activePage) return;
     await flushPendingSave();
-    apiClient.downloadMarkdown(activePage.id);
-    showToast('Downloaded clean Markdown (.md)');
+    await storage.exportPageMarkdown(activePage.id);
+    showToast('Downloaded Markdown (.md)');
   };
 
   if (loadingWorkspace) {
     return (
-      <div className="min-h-screen bg-canvas text-textPrimary flex items-center justify-center gap-2.5 text-sm">
-        <Loader2 className="w-5 h-5 text-accent animate-spin" />
-        <span>Loading local workspace from ./workspace_data/...</span>
+      <div className="min-h-screen bg-canvas text-textSecondary flex items-center justify-center gap-2 text-xs">
+        <Loader2 className="w-4 h-4 animate-spin" />
+        <span>Opening workspace...</span>
       </div>
     );
   }
@@ -428,8 +427,8 @@ export const WorkspaceApp: React.FC = () => {
             }}
             onOpenSearch={() => setSearchOpen(true)}
             onDownloadBackup={() => {
-              apiClient.downloadBackupZip();
-              showToast('Streaming ./workspace_data/ .zip backup');
+              void storage.downloadWorkspaceJson();
+              showToast('Exported workspace JSON backup');
             }}
           />
         )}
@@ -555,7 +554,9 @@ export const WorkspaceApp: React.FC = () => {
           }}
           onToggleTheme={handleToggleTheme}
           onToggleFocusMode={() => setFocusMode((prev) => !prev)}
-          onDownloadBackup={() => apiClient.downloadBackupZip()}
+          onDownloadBackup={() => {
+            void storage.downloadWorkspaceJson();
+          }}
         />
 
         {/* Full-Screen Image Lightbox Zoom */}

@@ -14,7 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import type { SearchMatchCategory, SearchResultItem } from '../../../shared/types';
-import { apiClient } from '../../api/client';
+import { storage } from '../../storage';
 import { PageIconView } from '../Common/PageIconView';
 
 interface QuickAction {
@@ -163,7 +163,7 @@ export const CommandSearchModal: React.FC<{
     let cancelled = false;
     const timer = setTimeout(async () => {
       try {
-        const res = await apiClient.search(query);
+        const res = await storage.search(query);
         if (!cancelled) {
           setResults(res);
           setSelectedIndex(0);

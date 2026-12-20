@@ -14,7 +14,7 @@ import {
   resolveCoverGradientCss,
   type PageCover,
 } from '../../../shared/types';
-import { apiClient } from '../../api/client';
+import { storage, useResolvedAssetUrl } from '../../storage';
 import { PageIconView } from '../Common/PageIconView';
 import { IconPickerPopover } from '../Common/IconPickerPopover';
 
@@ -48,6 +48,9 @@ export const PageHeader: React.FC<{
   const bannerRef = useRef<HTMLDivElement>(null);
 
   const hasCover = cover.type !== 'none' && Boolean(cover.value);
+  const resolvedCoverImageUrl = useResolvedAssetUrl(
+    cover.type === 'image' ? cover.value : ''
+  );
   const focalY = Number.isFinite(cover.focalY) ? cover.focalY : 50;
 
   // Auto-resize borderless H1 textarea
@@ -75,7 +78,7 @@ export const PageHeader: React.FC<{
   const handleUploadCustomCover = async (file: File) => {
     setUploadingCover(true);
     try {
-      const uploaded = await apiClient.uploadAsset(file);
+      const uploaded = await storage.uploadAsset(file);
       onChangeCover({
         type: 'image',
         value: uploaded.url,
@@ -131,9 +134,9 @@ export const PageHeader: React.FC<{
               : undefined
           }
         >
-          {cover.type === 'image' && (
+          {cover.type === 'image' && (resolvedCoverImageUrl || cover.value) && (
             <img
-              src={cover.value}
+              src={resolvedCoverImageUrl || cover.value}
               alt="Page cover"
               style={{ objectPosition: `50% ${focalY}%` }}
               className="w-full h-full object-cover pointer-events-none"

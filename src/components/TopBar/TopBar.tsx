@@ -16,7 +16,7 @@ import {
   Sun,
 } from 'lucide-react';
 import type { ThemeId, TreeNodeMeta } from '../../../shared/types';
-import { getPrintPageUrl } from '../../api/client';
+import { storage } from '../../storage';
 import { PageIconView } from '../Common/PageIconView';
 
 export type SaveStatus = 'saved' | 'saving' | 'error';
@@ -262,7 +262,7 @@ export const TopBar: React.FC<{
               <div className="my-1 border-t border-borderSubtle" />
 
               <a
-                href={getPrintPageUrl(activePageId)}
+                href={storage.getPrintPageUrl(activePageId)}
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => setExportOpen(false)}

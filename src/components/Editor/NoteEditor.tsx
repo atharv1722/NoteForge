@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
 import type { ProseMirrorNode, TreeNodeMeta } from '../../../shared/types';
-import { apiClient } from '../../api/client';
+import { storage } from '../../storage';
 import { createNoteForgeExtensions } from './editorExtensions';
 import { FloatingToolbar } from './FloatingToolbar';
 import { SlashMenu, type SlashCommandItem } from './SlashMenu';
@@ -67,10 +67,10 @@ export const NoteEditor: React.FC<{
           /\.(png|jpe?g|gif|webp|svg)$/i.test(file.name);
 
         setUploadingAssetBanner(
-          `Saving ${file.name || 'clipboard image'} to ./workspace_data/assets/...`
+          `Uploading ${file.name || 'image'}...`
         );
         try {
-          const uploaded = await apiClient.uploadAsset(file);
+          const uploaded = await storage.uploadAsset(file);
           if (isImage) {
             edInstance
               .chain()
@@ -215,6 +215,12 @@ export const NoteEditor: React.FC<{
       }
     },
   });
+
+  // Sync dynamic readOnly / Lock page state to live TipTap instance
+  useEffect(() => {
+    if (!editor) return;
+    editor.setEditable(!readOnly && !isPrintMode);
+  }, [editor, readOnly, isPrintMode]);
 
   // Load new page content cleanly whenever active pageId changes
   useEffect(() => {

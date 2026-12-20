@@ -14,7 +14,7 @@ import {
   StretchHorizontal,
   Trash2,
 } from 'lucide-react';
-import { apiClient } from '../../../api/client';
+import { storage, useResolvedAssetUrl } from '../../../storage';
 import { useWorkspaceContext } from '../../../context/WorkspaceContext';
 
 const ImageBlockView: React.FC<NodeViewProps> = ({
@@ -26,6 +26,7 @@ const ImageBlockView: React.FC<NodeViewProps> = ({
 }) => {
   const { isPrintMode, onOpenLightbox } = useWorkspaceContext();
   const src = String(node.attrs.src || '');
+  const resolvedSrc = useResolvedAssetUrl(src);
   const alt = String(node.attrs.alt || '');
   const caption = String(node.attrs.caption || '');
   const width = Math.min(100, Math.max(25, Number(node.attrs.width || 85)));
@@ -41,7 +42,7 @@ const ImageBlockView: React.FC<NodeViewProps> = ({
   const handleFileSelect = async (file: File) => {
     setUploading(true);
     try {
-      const uploaded = await apiClient.uploadAsset(file);
+      const uploaded = await storage.uploadAsset(file);
       updateAttributes({
         src: uploaded.url,
         alt: file.name.replace(/\.[^.]+$/, ''),
@@ -179,11 +180,11 @@ const ImageBlockView: React.FC<NodeViewProps> = ({
             }`}
           >
             <img
-              src={src}
+              src={resolvedSrc || src}
               alt={alt || caption || 'Note diagram'}
               onClick={() => {
                 if (!isPrintMode) {
-                  onOpenLightbox(src, caption || alt);
+                  onOpenLightbox(resolvedSrc || src, caption || alt);
                 }
               }}
               className={`w-full h-auto block select-none ${
@@ -249,7 +250,7 @@ const ImageBlockView: React.FC<NodeViewProps> = ({
                     title="Open Lightbox Zoom"
                     onClick={(e) => {
                       e.stopPropagation();
-                      onOpenLightbox(src, caption || alt);
+                      onOpenLightbox(resolvedSrc || src, caption || alt);
                     }}
                     className="p-1 rounded hover:bg-white/15"
                   >

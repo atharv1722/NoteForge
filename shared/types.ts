@@ -142,6 +142,32 @@ export interface WorkspaceSettings {
   lastActivePageId: string | null;
 }
 
+export type StorageBackendMode = 'local-disk' | 'indexeddb';
+
+export interface StorageStatus {
+  mode: StorageBackendMode;
+  label: 'Local Disk' | 'Browser IndexedDB';
+  approxBytes: number;
+  pageCount: number;
+  assetCount: number;
+}
+
+export interface ExportedAssetRecord {
+  filename: string;
+  mimeType: string;
+  size: number;
+  base64: string;
+}
+
+export interface WorkspaceExportBundle {
+  format: 'noteforge-workspace-v1';
+  exportedAt: string;
+  meta: WorkspaceMeta;
+  tree: WorkspaceTree;
+  pages: PageDocument[];
+  assets: ExportedAssetRecord[];
+}
+
 export interface CoverPreset {
   id: string;
   name: string;

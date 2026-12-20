@@ -1,22 +1,17 @@
 import type {
   AssetUploadResponse,
-  PageCover,
   PageDocument,
-  ProseMirrorNode,
   SearchResultItem,
-  WorkspaceSettings,
+  StorageStatus,
+  WorkspaceExportBundle,
+  WorkspaceMeta,
   WorkspaceTree,
 } from '../../shared/types';
-import { getStaticPrintUrl, staticApiClient } from './staticClient';
-
-export const IS_STATIC_DEMO = import.meta.env.VITE_STATIC_DEMO === 'true';
-
-export function getPrintPageUrl(pageId: string): string {
-  if (IS_STATIC_DEMO) {
-    return getStaticPrintUrl(pageId, false);
-  }
-  return `/print/${encodeURIComponent(pageId)}`;
-}
+import type {
+  CreatePageInput,
+  StorageAdapter,
+  UpdatePagePatch,
+} from './types';
 
 async function parseJsonOrThrow<T>(res: Response): Promise<T> {
   if (!res.ok) {
@@ -26,54 +21,67 @@ async function parseJsonOrThrow<T>(res: Response): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-const localServerApiClient = {
-  async getSettings(): Promise<WorkspaceSettings> {
-    const res = await fetch('/api/settings');
-    return parseJsonOrThrow<WorkspaceSettings>(res);
-  },
+function triggerBlobDownload(blob: Blob, filename: string): void {
+  const blobUrl = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = blobUrl;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+}
 
-  async updateSettings(patch: Partial<WorkspaceSettings>): Promise<WorkspaceSettings> {
-    const res = await fetch('/api/settings', {
+export class LocalDiskAdapter implements StorageAdapter {
+  readonly mode = 'local-disk' as const;
+
+  async init(): Promise<void> {
+    // Backend initializes ./workspace_data/ automatically on startup
+  }
+
+  async getStatus(): Promise<StorageStatus> {
+    const res = await fetch('/api/storage/status');
+    return parseJsonOrThrow<StorageStatus>(res);
+  }
+
+  async getMeta(): Promise<WorkspaceMeta> {
+    const res = await fetch('/api/meta');
+    return parseJsonOrThrow<WorkspaceMeta>(res);
+  }
+
+  async updateMeta(patch: Partial<WorkspaceMeta>): Promise<WorkspaceMeta> {
+    const res = await fetch('/api/meta', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(patch),
     });
-    return parseJsonOrThrow<WorkspaceSettings>(res);
-  },
+    return parseJsonOrThrow<WorkspaceMeta>(res);
+  }
 
   async getTree(): Promise<WorkspaceTree> {
     const res = await fetch('/api/tree');
     return parseJsonOrThrow<WorkspaceTree>(res);
-  },
+  }
 
   async getPage(pageId: string): Promise<PageDocument> {
     const res = await fetch(`/api/pages/${encodeURIComponent(pageId)}`);
     return parseJsonOrThrow<PageDocument>(res);
-  },
+  }
 
-  async createPage(input: {
-    parentId?: string | null;
-    title?: string;
-    icon?: string;
-    cover?: PageCover;
-    content?: ProseMirrorNode;
-  }): Promise<{ page: PageDocument; tree: WorkspaceTree }> {
+  async createPage(
+    input: CreatePageInput
+  ): Promise<{ page: PageDocument; tree: WorkspaceTree }> {
     const res = await fetch('/api/pages', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
     });
     return parseJsonOrThrow<{ page: PageDocument; tree: WorkspaceTree }>(res);
-  },
+  }
 
   async updatePage(
     pageId: string,
-    patch: {
-      title?: string;
-      icon?: string;
-      cover?: PageCover;
-      content?: ProseMirrorNode;
-    }
+    patch: UpdatePagePatch
   ): Promise<{ page: PageDocument; tree: WorkspaceTree }> {
     const res = await fetch(`/api/pages/${encodeURIComponent(pageId)}`, {
       method: 'PUT',
@@ -81,16 +89,17 @@ const localServerApiClient = {
       body: JSON.stringify(patch),
     });
     return parseJsonOrThrow<{ page: PageDocument; tree: WorkspaceTree }>(res);
-  },
+  }
 
   async duplicatePage(
     pageId: string
   ): Promise<{ page: PageDocument; tree: WorkspaceTree }> {
-    const res = await fetch(`/api/pages/${encodeURIComponent(pageId)}/duplicate`, {
-      method: 'POST',
-    });
+    const res = await fetch(
+      `/api/pages/${encodeURIComponent(pageId)}/duplicate`,
+      { method: 'POST' }
+    );
     return parseJsonOrThrow<{ page: PageDocument; tree: WorkspaceTree }>(res);
-  },
+  }
 
   async movePage(
     pageId: string,
@@ -103,41 +112,42 @@ const localServerApiClient = {
       body: JSON.stringify({ parentId, index }),
     });
     return parseJsonOrThrow<{ tree: WorkspaceTree }>(res);
-  },
+  }
 
   async trashPage(pageId: string): Promise<{ tree: WorkspaceTree }> {
     const res = await fetch(`/api/pages/${encodeURIComponent(pageId)}/trash`, {
       method: 'POST',
     });
     return parseJsonOrThrow<{ tree: WorkspaceTree }>(res);
-  },
+  }
 
   async restorePage(pageId: string): Promise<{ tree: WorkspaceTree }> {
-    const res = await fetch(`/api/pages/${encodeURIComponent(pageId)}/restore`, {
-      method: 'POST',
-    });
+    const res = await fetch(
+      `/api/pages/${encodeURIComponent(pageId)}/restore`,
+      { method: 'POST' }
+    );
     return parseJsonOrThrow<{ tree: WorkspaceTree }>(res);
-  },
+  }
 
-  async permanentlyDeletePage(pageId: string): Promise<{ tree: WorkspaceTree }> {
+  async permanentlyDeletePage(
+    pageId: string
+  ): Promise<{ tree: WorkspaceTree }> {
     const res = await fetch(`/api/pages/${encodeURIComponent(pageId)}`, {
       method: 'DELETE',
     });
     return parseJsonOrThrow<{ tree: WorkspaceTree }>(res);
-  },
+  }
 
   async emptyTrash(): Promise<{ tree: WorkspaceTree }> {
-    const res = await fetch('/api/trash', {
-      method: 'DELETE',
-    });
+    const res = await fetch('/api/trash', { method: 'DELETE' });
     return parseJsonOrThrow<{ tree: WorkspaceTree }>(res);
-  },
+  }
 
   async search(query: string): Promise<SearchResultItem[]> {
     const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`);
     const data = await parseJsonOrThrow<{ results: SearchResultItem[] }>(res);
     return data.results;
-  },
+  }
 
   async uploadAsset(file: File): Promise<AssetUploadResponse> {
     const form = new FormData();
@@ -147,9 +157,75 @@ const localServerApiClient = {
       body: form,
     });
     return parseJsonOrThrow<AssetUploadResponse>(res);
-  },
+  }
 
-  async exportPdf(
+  async readAsset(urlOrFilename: string): Promise<Blob | null> {
+    const url = urlOrFilename.startsWith('/')
+      ? urlOrFilename
+      : `/assets/${encodeURIComponent(urlOrFilename)}`;
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    return res.blob();
+  }
+
+  async resolveAssetUrl(url: string): Promise<string> {
+    if (url.startsWith('idb://asset/')) {
+      return `/assets/${url.slice('idb://asset/'.length)}`;
+    }
+    return url;
+  }
+
+  async deleteAsset(urlOrFilename: string): Promise<void> {
+    const filename = urlOrFilename.split('/').pop() || urlOrFilename;
+    await fetch(`/api/assets/${encodeURIComponent(filename)}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async exportWorkspaceJson(): Promise<WorkspaceExportBundle> {
+    const res = await fetch('/api/workspace/export');
+    return parseJsonOrThrow<WorkspaceExportBundle>(res);
+  }
+
+  async downloadWorkspaceJson(): Promise<void> {
+    const bundle = await this.exportWorkspaceJson();
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    const blob = new Blob([JSON.stringify(bundle, null, 2)], {
+      type: 'application/json;charset=utf-8',
+    });
+    triggerBlobDownload(blob, `noteforge-workspace-${dateStamp}.json`);
+  }
+
+  async importWorkspaceJson(
+    bundle: WorkspaceExportBundle
+  ): Promise<{ meta: WorkspaceMeta; tree: WorkspaceTree }> {
+    const res = await fetch('/api/workspace/import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(bundle),
+    });
+    return parseJsonOrThrow<{ meta: WorkspaceMeta; tree: WorkspaceTree }>(res);
+  }
+
+  async resetWorkspace(): Promise<{
+    meta: WorkspaceMeta;
+    tree: WorkspaceTree;
+    firstPage: PageDocument;
+  }> {
+    const res = await fetch('/api/workspace/reset', { method: 'POST' });
+    return parseJsonOrThrow<{
+      meta: WorkspaceMeta;
+      tree: WorkspaceTree;
+      firstPage: PageDocument;
+    }>(res);
+  }
+
+  getPrintPageUrl(pageId: string, autoPrint = false): string {
+    const suffix = autoPrint ? '?autoprint=1' : '';
+    return `/print/${encodeURIComponent(pageId)}${suffix}`;
+  }
+
+  async exportPagePdf(
     pageId: string,
     fallbackTitle: string
   ): Promise<{ mode: 'downloaded' | 'fallback-print' }> {
@@ -160,7 +236,7 @@ const localServerApiClient = {
     });
 
     if (res.status === 503) {
-      window.open(`/print/${encodeURIComponent(pageId)}?autoprint=1`, '_blank');
+      window.open(this.getPrintPageUrl(pageId, true), '_blank');
       return { mode: 'fallback-print' };
     }
 
@@ -176,37 +252,18 @@ const localServerApiClient = {
       fallbackTitle
         .trim()
         .replace(/[<>:"/\\|?*]/g, '')
-        .replace(/\s+/g, '_') || 'Notes';
+        .replace(/\s+/g, '_') || 'Untitled';
     const filename = filenameMatch?.[1] || `${sanitized}.pdf`;
-
-    const blobUrl = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = blobUrl;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+    triggerBlobDownload(blob, filename);
     return { mode: 'downloaded' };
-  },
+  }
 
-  downloadMarkdown(pageId: string): void {
+  async exportPageMarkdown(pageId: string): Promise<void> {
     const link = document.createElement('a');
     link.href = `/api/export/markdown/${encodeURIComponent(pageId)}`;
     link.download = '';
     document.body.appendChild(link);
     link.click();
     link.remove();
-  },
-
-  downloadBackupZip(): void {
-    const link = document.createElement('a');
-    link.href = '/api/backup';
-    link.download = '';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-  },
-};
-
-export const apiClient = IS_STATIC_DEMO ? staticApiClient : localServerApiClient;
+  }
+}
