@@ -5,6 +5,12 @@ import { WorkspaceApp } from './App';
 import { PrintPageView } from './components/Print/PrintPageView';
 
 const RootRouter: React.FC = () => {
+  const params = new URLSearchParams(window.location.search);
+  const queryPrintId = params.get('print');
+  if (queryPrintId) {
+    return <PrintPageView pageId={queryPrintId} />;
+  }
+
   const pathname = window.location.pathname;
   const printMatch = pathname.match(/^\/print\/([^/]+)/);
 

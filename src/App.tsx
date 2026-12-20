@@ -5,7 +5,7 @@ import type {
   ProseMirrorNode,
   TreeNodeMeta,
 } from '../shared/types';
-import { apiClient } from './api/client';
+import { apiClient, IS_STATIC_DEMO } from './api/client';
 import { WorkspaceProvider } from './context/WorkspaceContext';
 import { Sidebar } from './components/Sidebar/Sidebar';
 import { TopBar, type SaveStatus } from './components/TopBar/TopBar';
@@ -125,7 +125,13 @@ export const WorkspaceApp: React.FC = () => {
         const doc = await apiClient.getPage(pageId);
         setActivePage(doc);
         document.title = `${doc.title || 'Untitled'} — NoteForge Local`;
-        window.history.replaceState(null, '', `/page/${encodeURIComponent(pageId)}`);
+        if (IS_STATIC_DEMO) {
+          const url = new URL(window.location.href);
+          url.searchParams.set('page', pageId);
+          window.history.replaceState(null, '', url.toString());
+        } else {
+          window.history.replaceState(null, '', `/page/${encodeURIComponent(pageId)}`);
+        }
         void apiClient.updateSettings({ lastActivePageId: pageId });
       } catch (err) {
         console.error('Failed to load page:', err);
@@ -148,8 +154,9 @@ export const WorkspaceApp: React.FC = () => {
         setTreeNodes(tree.nodes);
         setTheme(settings.theme || 'dark');
 
+        const queryPageId = new URLSearchParams(window.location.search).get('page');
         const urlMatch = window.location.pathname.match(/^\/page\/([^/]+)/);
-        const requestedId = urlMatch ? decodeURIComponent(urlMatch[1]) : null;
+        const requestedId = queryPageId ?? (urlMatch ? decodeURIComponent(urlMatch[1]) : null);
         const activeCandidates = tree.nodes.filter((n) => !n.isTrashed);
 
         const initialTarget =
@@ -229,7 +236,13 @@ export const WorkspaceApp: React.FC = () => {
       });
       setTreeNodes(tree.nodes);
       setActivePage(page);
-      window.history.replaceState(null, '', `/page/${encodeURIComponent(page.id)}`);
+      if (IS_STATIC_DEMO) {
+        const url = new URL(window.location.href);
+        url.searchParams.set('page', page.id);
+        window.history.replaceState(null, '', url.toString());
+      } else {
+        window.history.replaceState(null, '', `/page/${encodeURIComponent(page.id)}`);
+      }
     } catch (err) {
       console.error('Create page failed:', err);
     }

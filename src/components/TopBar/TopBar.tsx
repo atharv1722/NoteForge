@@ -16,6 +16,7 @@ import {
   Sun,
 } from 'lucide-react';
 import type { TreeNodeMeta } from '../../../shared/types';
+import { getPrintPageUrl } from '../../api/client';
 import { PageIconView } from '../Common/PageIconView';
 
 export type SaveStatus = 'saved' | 'saving' | 'error';
@@ -288,13 +289,13 @@ export const TopBar: React.FC<{
               <div className="my-1 border-t border-borderSubtle" />
 
               <a
-                href={`/print/${encodeURIComponent(activePageId)}`}
+                href={getPrintPageUrl(activePageId)}
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => setExportOpen(false)}
                 className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-hover text-xs text-textSecondary hover:text-textPrimary transition"
               >
-                <span>Open Print View (/print/{activePageId.slice(0, 10)})</span>
+                <span>Open Print View ({activePageId.slice(0, 10)})</span>
                 <ExternalLink className="w-3.5 h-3.5" />
               </a>
             </div>

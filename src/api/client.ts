@@ -7,6 +7,16 @@ import type {
   WorkspaceSettings,
   WorkspaceTree,
 } from '../../shared/types';
+import { getStaticPrintUrl, staticApiClient } from './staticClient';
+
+export const IS_STATIC_DEMO = import.meta.env.VITE_STATIC_DEMO === 'true';
+
+export function getPrintPageUrl(pageId: string): string {
+  if (IS_STATIC_DEMO) {
+    return getStaticPrintUrl(pageId, false);
+  }
+  return `/print/${encodeURIComponent(pageId)}`;
+}
 
 async function parseJsonOrThrow<T>(res: Response): Promise<T> {
   if (!res.ok) {
@@ -16,7 +26,7 @@ async function parseJsonOrThrow<T>(res: Response): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-export const apiClient = {
+const localServerApiClient = {
   async getSettings(): Promise<WorkspaceSettings> {
     const res = await fetch('/api/settings');
     return parseJsonOrThrow<WorkspaceSettings>(res);
@@ -198,3 +208,5 @@ export const apiClient = {
     link.remove();
   },
 };
+
+export const apiClient = IS_STATIC_DEMO ? staticApiClient : localServerApiClient;

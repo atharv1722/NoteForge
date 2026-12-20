@@ -16,6 +16,7 @@ function hasBuiltDist(): boolean {
 async function listenOnAvailablePort(
   server: http.Server,
   preferredPort: number,
+  host: string,
   strictPort: boolean
 ): Promise<number> {
   let candidate = preferredPort;
@@ -32,7 +33,7 @@ async function listenOnAvailablePort(
         };
         server.once('error', onError);
         server.once('listening', onListening);
-        server.listen(candidate, '127.0.0.1');
+        server.listen(candidate, host);
       });
       const addr = server.address();
       if (addr && typeof addr === 'object') {
@@ -48,7 +49,7 @@ async function listenOnAvailablePort(
       throw err;
     }
   }
-  throw new Error(`Could not find an available local port starting at ${preferredPort}`);
+  throw new Error(`Could not find an available port starting at ${preferredPort}`);
 }
 
 async function bootstrap() {
@@ -56,6 +57,12 @@ async function bootstrap() {
 
   const app = express();
   let activePort = process.env.PORT ? Number(process.env.PORT) : 3456;
+  const isHosted = Boolean(process.env.NODE_ENV === 'production' || process.env.PORT);
+  const bindHost = process.env.HOST || (isHosted ? '0.0.0.0' : '127.0.0.1');
+  const allowedOrigins = (process.env.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
 
   app.use(
     cors({
@@ -63,11 +70,13 @@ async function bootstrap() {
         if (
           !origin ||
           origin.startsWith('http://127.0.0.1:') ||
-          origin.startsWith('http://localhost:')
+          origin.startsWith('http://localhost:') ||
+          allowedOrigins.includes(origin) ||
+          (isHosted && allowedOrigins.length === 0)
         ) {
           callback(null, true);
         } else {
-          callback(new Error('Origin not allowed by NoteForge local CORS policy'));
+          callback(new Error('Origin not allowed by NoteForge CORS policy'));
         }
       },
     })
@@ -114,10 +123,10 @@ async function bootstrap() {
 
   const server = http.createServer(app);
   const strictPort = Boolean(process.env.STRICT_PORT === '1');
-  activePort = await listenOnAvailablePort(server, activePort, strictPort);
+  activePort = await listenOnAvailablePort(server, activePort, bindHost, strictPort);
 
   console.log(
-    `[NoteForge Local] Storage ready at ./workspace_data | Server listening on http://127.0.0.1:${activePort}`
+    `[NoteForge Local] Storage ready at ./workspace_data | Server listening on http://${bindHost}:${activePort}`
   );
 }
 
