@@ -10,16 +10,19 @@ export const PrintPageView: React.FC<{ pageId: string }> = ({ pageId }) => {
   const [treeNodes, setTreeNodes] = useState<TreeNodeMeta[]>([]);
   const [error, setError] = useState<string | null>(null);
 
-  // Force light mode on <html> regardless of user's active OLED Dark theme
+  // Force light mode on <html> regardless of user's active Dark / OLED theme
   useEffect(() => {
     const htmlEl = document.documentElement;
     const wasDark = htmlEl.classList.contains('dark');
+    const prevTheme = htmlEl.getAttribute('data-theme');
     htmlEl.classList.remove('dark');
+    htmlEl.setAttribute('data-theme', 'light');
     document.body.style.backgroundColor = '#FFFFFF';
     document.body.style.color = '#111827';
 
     return () => {
       if (wasDark) htmlEl.classList.add('dark');
+      if (prevTheme) htmlEl.setAttribute('data-theme', prevTheme);
       document.body.style.backgroundColor = '';
       document.body.style.color = '';
       document.body.removeAttribute('data-print-ready');

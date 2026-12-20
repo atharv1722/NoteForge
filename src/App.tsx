@@ -12,6 +12,10 @@ import {
   type WorkspaceMeta,
 } from '../shared/types';
 import { storage } from './storage';
+import {
+  exportPageAsCleanMarkdown,
+  exportPageTreeAsZip,
+} from './exporters/exportService';
 import { applyThemeToDocument, getPageFontClass } from './theme/themeEngine';
 import { WorkspaceProvider } from './context/WorkspaceContext';
 import { TabBar } from './components/TabBar/TabBar';
@@ -872,8 +876,25 @@ export const WorkspaceApp: React.FC = () => {
   const handleExportMarkdown = async () => {
     if (!activePage) return;
     await flushPendingSave();
-    await storage.exportPageMarkdown(activePage.id);
+    await exportPageAsCleanMarkdown(activePage.id);
     showToast('Downloaded Markdown (.md)');
+  };
+
+  const handleExportZip = async () => {
+    if (!activePage) return;
+    await flushPendingSave();
+    try {
+      const { pageCount, assetCount } = await exportPageTreeAsZip(activePage.id);
+      showToast(
+        `Exported ${pageCount} page${pageCount === 1 ? '' : 's'}${
+          assetCount > 0 ? ` • ${assetCount} assets` : ''
+        } (.zip)`
+      );
+    } catch (err) {
+      showToast(
+        `ZIP export error: ${err instanceof Error ? err.message : String(err)}`
+      );
+    }
   };
 
   const activeTreeMeta = useMemo(
@@ -1049,6 +1070,9 @@ export const WorkspaceApp: React.FC = () => {
               }}
               onExportMarkdown={() => {
                 void handleExportMarkdown();
+              }}
+              onExportZip={() => {
+                void handleExportZip();
               }}
             />
           )}

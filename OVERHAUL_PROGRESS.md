@@ -34,6 +34,6 @@
 
 ## Milestones (Part 3)
 - [x] **Milestone 1 — Native Notion `.zip`, `.md`, & `.csv` Importer (`src/importers/`)** — Installed `jszip`, built `markdownToProseMirror.ts` (YAML frontmatter, UUID stripping, `<details>` toggles, task/nested lists, tables, callouts, math, code blocks, CSV->table), `notionZipImporter.ts` (nested zip unwrap, asset upload via `StorageAdapter`, hierarchy tree, cross-link rewriting), `ImportModal.tsx`, and wired Import into `Sidebar.tsx`, `SettingsModal.tsx`, and `App.tsx`.
-- [ ] **Milestone 2 — NotebookLM-Optimized PDF & Markdown Exporter (`src/exporters/`)**
+- [x] **Milestone 2 — NotebookLM-Optimized PDF & Markdown Exporter (`src/exporters/`)** — Upgraded `shared/markdownSerializer.ts` (YAML frontmatter, `<details>` toggles, Part 2 layout blocks), added `src/exporters/exportService.ts` (clean `.md` + recursive `.zip` bundle with assets from both Local Disk & IndexedDB), upgraded `TopBar.tsx` Export menu to portal dropdown, forced `data-theme="light"` in `PrintPageView.tsx`, and hardened `@media print` CSS in `src/index.css`.
 - [ ] **Milestone 3 — Automated Verification Suite (`npm run verify`)**
 - [ ] **Verification — Typecheck, Build, Verify Suite & Clean Commit**

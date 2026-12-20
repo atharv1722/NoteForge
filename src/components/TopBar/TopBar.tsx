@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
   ArrowRight,
   ChevronRight,
   ExternalLink,
+  FileArchive,
   FileCode2,
   FileText,
   Loader2,
@@ -42,6 +44,7 @@ export const TopBar: React.FC<{
   onToggleFocusMode: () => void;
   onExportPdf: () => void;
   onExportMarkdown: () => void;
+  onExportZip: () => void;
 }> = ({
   activePageId,
   treeNodes,
@@ -65,20 +68,38 @@ export const TopBar: React.FC<{
   onToggleFocusMode,
   onExportPdf,
   onExportMarkdown,
+  onExportZip,
 }) => {
   const [exportOpen, setExportOpen] = useState(false);
+  const [exportMenuPos, setExportMenuPos] = useState<{ top: number; left: number } | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
-  const exportRef = useRef<HTMLDivElement>(null);
+  const exportBtnRef = useRef<HTMLButtonElement>(null);
+  const exportMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!exportOpen) return;
     const onOutside = (e: MouseEvent) => {
-      if (exportRef.current && !exportRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (
+        exportMenuRef.current &&
+        !exportMenuRef.current.contains(target) &&
+        !(exportBtnRef.current && exportBtnRef.current.contains(target))
+      ) {
         setExportOpen(false);
       }
     };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setExportOpen(false);
+    };
+    const onResize = () => setExportOpen(false);
     document.addEventListener('mousedown', onOutside);
-    return () => document.removeEventListener('mousedown', onOutside);
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('resize', onResize);
+    return () => {
+      document.removeEventListener('mousedown', onOutside);
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', onResize);
+    };
   }, [exportOpen]);
 
   // Build Breadcrumb chain from root ancestor -> active page
@@ -214,13 +235,27 @@ export const TopBar: React.FC<{
       {activePageId && (
         <div className="flex items-center gap-0.5 shrink-0">
           {/* Quiet Ghost Export */}
-          <div className="relative" ref={exportRef}>
+          <div className="relative">
             <button
+              ref={exportBtnRef}
               type="button"
               disabled={exportingPdf}
               onClick={() => {
                 setMoreOpen(false);
-                setExportOpen((prev) => !prev);
+                if (exportOpen) {
+                  setExportOpen(false);
+                  return;
+                }
+                const rect = exportBtnRef.current?.getBoundingClientRect();
+                if (rect) {
+                  const menuWidth = 248;
+                  const left = Math.max(
+                    12,
+                    Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 12)
+                  );
+                  setExportMenuPos({ top: rect.bottom + 6, left });
+                }
+                setExportOpen(true);
               }}
               className="px-2 py-1 rounded-md text-xs text-textSecondary hover:text-textPrimary hover:bg-hover disabled:opacity-40 transition inline-flex items-center gap-1.5"
             >
@@ -228,56 +263,85 @@ export const TopBar: React.FC<{
               <span>{exportingPdf ? 'Exporting...' : 'Export'}</span>
             </button>
 
-            {exportOpen && (
-              <div className="absolute right-0 top-full mt-1.5 z-50 w-56 rounded-xl notion-popover p-1 text-xs text-textPrimary">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setExportOpen(false);
-                    onExportPdf();
+            {exportOpen &&
+              exportMenuPos &&
+              createPortal(
+                <div
+                  ref={exportMenuRef}
+                  style={{
+                    position: 'fixed',
+                    top: exportMenuPos.top,
+                    left: exportMenuPos.left,
+                    zIndex: 9999,
                   }}
-                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-md hover:bg-hover text-left transition"
+                  className="no-print w-62 min-w-[248px] rounded-xl notion-popover p-1 text-xs text-textPrimary select-none"
                 >
-                  <FileText className="w-3.5 h-3.5 text-textMuted shrink-0" />
-                  <div>
-                    <div className="font-medium">PDF (.pdf)</div>
-                    <div className="text-[11px] text-textSecondary">
-                      Clean paginated print layout
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setExportOpen(false);
+                      onExportPdf();
+                    }}
+                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md hover:bg-hover text-left transition"
+                  >
+                    <FileText className="w-3.5 h-3.5 text-textMuted shrink-0" />
+                    <div>
+                      <div className="font-medium">PDF (NotebookLM-Ready)</div>
+                      <div className="text-[11px] text-textSecondary">
+                        Clean light paginated print layout
+                      </div>
                     </div>
-                  </div>
-                </button>
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setExportOpen(false);
-                    onExportMarkdown();
-                  }}
-                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-md hover:bg-hover text-left transition"
-                >
-                  <FileCode2 className="w-3.5 h-3.5 text-textMuted shrink-0" />
-                  <div>
-                    <div className="font-medium">Markdown (.md)</div>
-                    <div className="text-[11px] text-textSecondary">
-                      Plain text, code & LaTeX
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setExportOpen(false);
+                      onExportMarkdown();
+                    }}
+                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md hover:bg-hover text-left transition"
+                  >
+                    <FileCode2 className="w-3.5 h-3.5 text-textMuted shrink-0" />
+                    <div>
+                      <div className="font-medium">Markdown (.md)</div>
+                      <div className="text-[11px] text-textSecondary">
+                        Frontmatter, math, code &amp; toggles
+                      </div>
                     </div>
-                  </div>
-                </button>
+                  </button>
 
-                <div className="my-1 border-t border-borderSubtle" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setExportOpen(false);
+                      onExportZip();
+                    }}
+                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md hover:bg-hover text-left transition"
+                  >
+                    <FileArchive className="w-3.5 h-3.5 text-textMuted shrink-0" />
+                    <div>
+                      <div className="font-medium">Page Tree Bundle (.zip)</div>
+                      <div className="text-[11px] text-textSecondary">
+                        Page, sub-pages &amp; bundled assets
+                      </div>
+                    </div>
+                  </button>
 
-                <a
-                  href={storage.getPrintPageUrl(activePageId)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => setExportOpen(false)}
-                  className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-md hover:bg-hover text-textSecondary hover:text-textPrimary transition"
-                >
-                  <span>Open print preview</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-              </div>
-            )}
+                  <div className="my-1 border-t border-borderSubtle" />
+
+                  <a
+                    href={storage.getPrintPageUrl(activePageId)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => setExportOpen(false)}
+                    className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-md hover:bg-hover text-textSecondary hover:text-textPrimary transition"
+                  >
+                    <span>Open print preview</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </div>,
+                document.body
+              )}
           </div>
 
           {/* ★ Favorite Toggle */}

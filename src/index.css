@@ -677,16 +677,41 @@ html:not(.dark) .hljs-variable,
 }
 
 @media print {
+  @page {
+    margin: 16mm 14mm 18mm 14mm;
+  }
+
   html,
-  body {
+  body,
+  html[data-theme='dark'],
+  html[data-theme='oled'] {
+    --bg-canvas: #FFFFFF !important;
+    --bg-sidebar: #F7F6F3 !important;
+    --bg-elevated: #FFFFFF !important;
+    --bg-hover: #EFEFED !important;
+    --border-subtle: #E9E9E7 !important;
+    --border-strong: #D0D7DE !important;
+    --text-primary: #1F2328 !important;
+    --text-secondary: #57606A !important;
+    --text-muted: #6E7781 !important;
+    --code-bg: #F6F8FA !important;
+    --code-border: #D0D7DE !important;
+    --table-header-bg: #F6F8FA !important;
     background: #FFFFFF !important;
-    color: #373530 !important;
+    color: #1F2328 !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
 
   .no-print {
     display: none !important;
+  }
+
+  .h-screen,
+  .overflow-hidden,
+  .overflow-y-auto {
+    height: auto !important;
+    overflow: visible !important;
   }
 
   h1,
@@ -704,10 +729,21 @@ html:not(.dark) .hljs-variable,
   .noteforge-callout-block,
   .noteforge-image-figure,
   .noteforge-file-chip,
+  .noteforge-tabs-block,
+  .noteforge-synced-block,
   table,
   tr,
   blockquote {
     break-inside: avoid !important;
     page-break-inside: avoid !important;
+  }
+
+  .noteforge-editor .ProseMirror table {
+    border-color: #D0D7DE !important;
+  }
+  .noteforge-editor .ProseMirror th,
+  .noteforge-editor .ProseMirror td {
+    border-color: #D0D7DE !important;
+    color: #1F2328 !important;
   }
 }
