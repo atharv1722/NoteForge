@@ -13,30 +13,12 @@ import {
   Trash2,
   Underline as UnderlineIcon,
 } from 'lucide-react';
+import { NOTION_COLOR_TOKENS } from '../../theme/themeEngine';
 
-const TEXT_COLORS = [
-  { label: 'Default', value: '' },
-  { label: 'Slate', value: '#94A3B8' },
-  { label: 'Blue', value: '#60A5FA' },
-  { label: 'Cyan', value: '#22D3EE' },
-  { label: 'Emerald', value: '#34D399' },
-  { label: 'Amber', value: '#FBBF24' },
-  { label: 'Orange', value: '#FB923C' },
-  { label: 'Rose', value: '#FB7185' },
-  { label: 'Purple', value: '#C084FC' },
-];
-
-const HIGHLIGHT_COLORS = [
-  { label: 'None', value: '' },
-  { label: 'Blue', value: 'rgba(59, 130, 246, 0.28)' },
-  { label: 'Emerald', value: 'rgba(16, 185, 129, 0.28)' },
-  { label: 'Amber', value: 'rgba(245, 158, 11, 0.30)' },
-  { label: 'Purple', value: 'rgba(168, 85, 247, 0.28)' },
-  { label: 'Rose', value: 'rgba(244, 63, 94, 0.28)' },
-  { label: 'Cyan', value: 'rgba(6, 182, 212, 0.28)' },
-];
-
-export const FloatingToolbar: React.FC<{ editor: Editor }> = ({ editor }) => {
+export const FloatingToolbar: React.FC<{
+  editor: Editor;
+  containerRef?: React.RefObject<HTMLDivElement | null>;
+}> = ({ editor, containerRef }) => {
   const [activeSubmenu, setActiveSubmenu] = useState<
     'none' | 'color' | 'highlight' | 'link'
   >('none');
@@ -90,7 +72,28 @@ export const FloatingToolbar: React.FC<{ editor: Editor }> = ({ editor }) => {
       editor={editor}
       tippyOptions={{
         duration: 120,
-        maxWidth: 460,
+        maxWidth: 540,
+        placement: 'top',
+        offset: [0, 8],
+        appendTo: () => containerRef?.current ?? document.body,
+        popperOptions: {
+          strategy: 'absolute',
+          modifiers: [
+            {
+              name: 'preventOverflow',
+              options: {
+                boundary: containerRef?.current ?? 'clippingParents',
+                padding: 8,
+              },
+            },
+            {
+              name: 'flip',
+              options: {
+                fallbackPlacements: ['bottom', 'top-start', 'bottom-start'],
+              },
+            },
+          ],
+        },
         onHidden: () => setActiveSubmenu('none'),
       }}
       shouldShow={({ editor: ed, state }) => {
@@ -102,7 +105,7 @@ export const FloatingToolbar: React.FC<{ editor: Editor }> = ({ editor }) => {
         const text = state.doc.textBetween(selection.from, selection.to, ' ');
         return text.length > 0;
       }}
-      className="no-print relative flex items-center gap-0.5 px-1.5 py-1 rounded-xl bg-elevated border border-borderStrong shadow-2xl text-textPrimary"
+      className="no-print relative flex items-center gap-0.5 px-1.5 py-1 rounded-lg notion-popover text-textPrimary"
     >
       <button
         type="button"
@@ -231,45 +234,52 @@ export const FloatingToolbar: React.FC<{ editor: Editor }> = ({ editor }) => {
 
       {/* Popover Submenus */}
       {activeSubmenu === 'color' && (
-        <div className="absolute left-1/2 -translate-x-1/2 top-full mt-2 z-50 p-2 rounded-xl bg-elevated border border-borderStrong shadow-2xl flex items-center gap-1.5">
-          {TEXT_COLORS.map((c) => (
+        <div className="absolute left-1/2 -translate-x-1/2 top-full mt-2 z-50 p-2 rounded-lg notion-popover flex items-center gap-1.5">
+          {NOTION_COLOR_TOKENS.map((c) => (
             <button
-              key={c.label}
+              key={c.id}
               type="button"
-              title={c.label}
+              title={`Text: ${c.label}`}
               onClick={() => {
-                if (!c.value) {
+                if (c.id === 'default') {
                   editor.chain().focus().unsetColor().run();
                 } else {
-                  editor.chain().focus().setColor(c.value).run();
+                  editor.chain().focus().setColor(c.textVar).run();
                 }
                 setActiveSubmenu('none');
               }}
-              className="w-5 h-5 rounded-full border border-white/20 flex items-center justify-center text-[10px] font-bold hover:scale-110 transition"
-              style={{ backgroundColor: c.value || 'var(--text-primary)' }}
-            />
+              className="w-5 h-5 rounded-md border border-borderStrong flex items-center justify-center text-[11px] font-semibold hover:bg-hover transition"
+              style={{ color: c.textVar }}
+            >
+              A
+            </button>
           ))}
         </div>
       )}
 
       {activeSubmenu === 'highlight' && (
-        <div className="absolute left-1/2 -translate-x-1/2 top-full mt-2 z-50 p-2 rounded-xl bg-elevated border border-borderStrong shadow-2xl flex items-center gap-1.5">
-          {HIGHLIGHT_COLORS.map((h) => (
+        <div className="absolute left-1/2 -translate-x-1/2 top-full mt-2 z-50 p-2 rounded-lg notion-popover flex items-center gap-1.5">
+          {NOTION_COLOR_TOKENS.map((h) => (
             <button
-              key={h.label}
+              key={h.id}
               type="button"
-              title={h.label}
+              title={`Highlight: ${h.label}`}
               onClick={() => {
-                if (!h.value) {
+                if (h.id === 'default') {
                   editor.chain().focus().unsetHighlight().run();
                 } else {
-                  editor.chain().focus().setHighlight({ color: h.value }).run();
+                  editor
+                    .chain()
+                    .focus()
+                    .setHighlight({ color: h.highlightVar })
+                    .run();
                 }
                 setActiveSubmenu('none');
               }}
               className="w-5 h-5 rounded-md border border-borderStrong hover:scale-110 transition"
               style={{
-                backgroundColor: h.value || 'transparent',
+                backgroundColor:
+                  h.id === 'default' ? 'var(--bg-canvas)' : h.highlightVar,
               }}
             />
           ))}

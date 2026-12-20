@@ -302,7 +302,9 @@ export const NoteEditor: React.FC<{
         </div>
       )}
 
-      {!isPrintMode && <FloatingToolbar editor={editor} />}
+      {!isPrintMode && (
+        <FloatingToolbar editor={editor} containerRef={containerRef} />
+      )}
 
       {!readOnly && !isPrintMode && (
         <>

@@ -15,3 +15,14 @@
 - [x] **Milestone 5 — Collapsible Sidebar, Quick Find (`Ctrl+P`/`Ctrl+K`), Settings & Trash** — Built Notion-style `Sidebar.tsx` (editable workspace header, Search, Home, Favorites, Private `+`, `•••` menu, drag-and-drop), `HomeView.tsx`, `QuickFindModal.tsx`, 2-column `SettingsModal.tsx` (Appearance, Storage, Shortcuts), `MoveToModal.tsx`, and `TrashModal.tsx`.
 - [x] **Milestone 6 — Slim Page Top Bar & Clean Page Header** — Built single-row `TopBar.tsx` (`←`/`→` history, breadcrumbs, transient `Saving...`, quiet `Export`, `★` Favorite, `•••` `PageSettingsMenu.tsx` with Sans/Serif/Mono, Small text, Full width, Lock page, Mark as verified, Duplicate, Move to, Delete) and hover-ghost `PageHeader.tsx` + `IconPickerPopover.tsx` (`Remove` icon).
 - [x] **Milestone 7 — Build, Verify & GitHub Pages Check** — Zero banned strings; tsc + npm run build clean; Playwright E2E verified Local Disk mode (tabs, favorites, page settings/lock/verified, 3 themes, storage status) and `/NoteForge/` static subpath with IndexedDB fallback (persists across reload, 0 asset 404s, no localStorage). Fixes: serialized IDB writes, atomic server read-modify-write in updatePage, BubbleMenu always mounted (fixes crash on Lock page), preloaded new page to avoid refetch race.
+
+---
+
+# NoteForge Overhaul — Part 2 Progress (TipTap v2 Block Editor Parity)
+
+## Milestones (Part 2)
+- [x] **Milestone 1 — Fix Part 1 Editor Quirks & Theme Alignment** — Anchored InlineMath portal popover & FloatingToolbar BubbleMenu to editor container, replaced hard-coded text/highlight/callout colors with Notion 10-color CSS variable tokens (`InlineMath.tsx`, `FloatingToolbar.tsx`, `CalloutBlock.tsx`, `NoteEditor.tsx`), and updated `ARCHITECTURE.md`.
+- [ ] **Milestone 2 — Block Controls, Drag Handles & Selection Toolbar**
+- [ ] **Milestone 3 — Complete Slash (`/`) Menu & Core Notion Blocks**
+- [ ] **Milestone 4 — Code Blocks, KaTeX Math, Tables & Media**
+- [ ] **Verification — Typecheck, Production Build & Clean Commit**
