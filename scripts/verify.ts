@@ -494,6 +494,31 @@ async function runBrowserE2E(
       `warnVisible=${warnVisible}, modalClosed=${modalClosed}`
     );
 
+    // 6d. Regression: Cover picker popover floats above page title & editor
+    await page.getByRole('button', { name: 'Add cover' }).click();
+    await page.waitForTimeout(200);
+    const coverBanner = page.locator('.group\\/cover').first();
+    await coverBanner.hover();
+    await page.getByRole('button', { name: 'Change cover' }).click();
+    await page.waitForTimeout(150);
+    const coverPopoverCheck = await page.evaluate(() => {
+      const uploadBtn = Array.from(document.querySelectorAll('button')).find((b) =>
+        b.textContent?.includes('Upload image')
+      );
+      if (!uploadBtn) return { visible: false, onTop: false };
+      const rect = uploadBtn.getBoundingClientRect();
+      const topEl = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      const onTop = Boolean(topEl && (topEl === uploadBtn || uploadBtn.contains(topEl)));
+      return { visible: rect.width > 0 && rect.height > 0, onTop };
+    });
+    record(
+      'E2E cover picker popover floats above page body',
+      coverPopoverCheck.visible && coverPopoverCheck.onTop,
+      `visible=${coverPopoverCheck.visible}, onTop=${coverPopoverCheck.onTop}`
+    );
+    await page.getByRole('button', { name: 'Remove' }).click();
+    await page.waitForTimeout(100);
+
     // Zero runtime errors
     record(
       'E2E zero console/page errors',

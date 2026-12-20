@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   BadgeCheck,
   ImagePlus,
@@ -44,10 +45,12 @@ export const PageHeader: React.FC<{
 }) => {
   const [iconPickerOpen, setIconPickerOpen] = useState(false);
   const [coverPickerOpen, setCoverPickerOpen] = useState(false);
+  const [coverMenuPos, setCoverMenuPos] = useState<{ top: number; left: number } | null>(null);
   const [repositioning, setRepositioning] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
 
   const titleRef = useRef<HTMLTextAreaElement>(null);
+  const coverBtnRef = useRef<HTMLButtonElement>(null);
   const coverMenuRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const bannerRef = useRef<HTMLDivElement>(null);
@@ -76,16 +79,47 @@ export const PageHeader: React.FC<{
 
   useEffect(() => {
     if (!coverPickerOpen) return;
+    const updatePos = () => {
+      const btn = coverBtnRef.current;
+      if (!btn) return;
+      const rect = btn.getBoundingClientRect();
+      const menuWidth = 288;
+      const menuHeight = 290;
+      const left = Math.max(
+        12,
+        Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 12)
+      );
+      const top =
+        window.innerHeight - rect.bottom < menuHeight && rect.top > menuHeight
+          ? Math.max(12, rect.top - menuHeight - 6)
+          : rect.bottom + 6;
+      setCoverMenuPos({ top, left });
+    };
+    updatePos();
+
     const onOutside = (e: MouseEvent) => {
+      const target = e.target as Node;
       if (
         coverMenuRef.current &&
-        !coverMenuRef.current.contains(e.target as Node)
+        !coverMenuRef.current.contains(target) &&
+        !(coverBtnRef.current && coverBtnRef.current.contains(target))
       ) {
         setCoverPickerOpen(false);
       }
     };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setCoverPickerOpen(false);
+    };
     document.addEventListener('mousedown', onOutside);
-    return () => document.removeEventListener('mousedown', onOutside);
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('resize', updatePos);
+    window.addEventListener('scroll', updatePos, true);
+    return () => {
+      document.removeEventListener('mousedown', onOutside);
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', updatePos);
+      window.removeEventListener('scroll', updatePos, true);
+    };
   }, [coverPickerOpen]);
 
   const handleUploadCustomCover = async (file: File) => {
@@ -171,8 +205,9 @@ export const PageHeader: React.FC<{
                       : 'opacity-0 group-hover/cover:opacity-100'
                   }`}
                 >
-                  <div className="relative" ref={coverMenuRef}>
+                  <div className="relative">
                     <button
+                      ref={coverBtnRef}
                       type="button"
                       onClick={() => {
                         setRepositioning(false);
@@ -183,8 +218,19 @@ export const PageHeader: React.FC<{
                       Change cover
                     </button>
 
-                    {coverPickerOpen && (
-                      <div className="absolute right-0 top-full mt-1.5 z-50 w-72 rounded-xl notion-popover p-3 text-textPrimary">
+                    {coverPickerOpen &&
+                      coverMenuPos &&
+                      createPortal(
+                        <div
+                          ref={coverMenuRef}
+                          style={{
+                            position: 'fixed',
+                            top: coverMenuPos.top,
+                            left: coverMenuPos.left,
+                            zIndex: 9999,
+                          }}
+                          className="no-print w-72 rounded-xl notion-popover p-3 text-textPrimary"
+                        >
                         <div className="flex items-center justify-between mb-2">
                           <span className="text-[11px] font-medium text-textSecondary">
                             Gradients
@@ -281,8 +327,9 @@ export const PageHeader: React.FC<{
                             e.target.value = '';
                           }}
                         />
-                      </div>
-                    )}
+                        </div>,
+                        document.body
+                      )}
                   </div>
 
                   <button
