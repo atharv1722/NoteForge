@@ -1,0 +1,17 @@
+# NoteForge Overhaul — Part 1 Progress
+
+## Architectural Decisions (Part 1)
+- **Zero Demo Content:** Runtime `./workspace_data/` is untracked in `.gitignore`; first-run initialization (both Local Disk and Browser IndexedDB) creates a single clean `Untitled` page (`icon: ""`, `cover: none`).
+- **Restrained Notion Token System:** Three themes (`dark` [#191919], `light` [#FFFFFF], `oled` [#000000]) applied via `data-theme` on `<html>` (keeping `.dark` synced for dark/oled utility compatibility) alongside pre-defined CSS variables for Notion's 10-color text/highlight/block palette.
+- **Dual-Mode `StorageAdapter`:** Auto-probes local Express `/api/health` with a short timeout on localhost; uses `LocalDiskAdapter` when reachable and seamlessly falls back to `IndexedDbAdapter` (via `idb` object stores for `meta`, `tree`, `pages`, and binary `Blob` `assets`) on static hosts like GitHub Pages.
+- **Real Tab & History Architecture:** Each open tab maintains its own navigation stack (`history`, `historyIndex`) and scroll offset (`scrollTop`), persisted in workspace metadata across reloads.
+- **Strict Scope Boundary:** Existing TipTap v2 block extensions remain intact inside the new Notion shell; only visual cleanup (seamless MathBlock surface, Notion 16px checkboxes, dynamic `Lock page` `setEditable` sync, and `StorageAdapter` asset wiring) is touched in the editor layer.
+
+## Milestones
+- [x] **Milestone 1 — Purge Hardcoded Demo Notes & AI-Slop Visuals** — Removed `seedWorkspace.ts` & tracked `workspace_data/`, initialized blank `Untitled` workspace, replaced checkboxes & MathBlock borders, purged SaaS/neon UI badges across `Sidebar.tsx`, `TopBar.tsx`, `CommandSearchModal.tsx`, `App.tsx`.
+- [ ] **Milestone 2 — Notion Design System & Theme Engine**
+- [ ] **Milestone 3 — Dual-Mode `StorageAdapter` (Local Disk + IndexedDB)**
+- [ ] **Milestone 4 — Real Window-Style Tab Bar & History Navigation**
+- [ ] **Milestone 5 — Collapsible Sidebar, Quick Find (`Ctrl+P`/`Ctrl+K`), Settings & Trash**
+- [ ] **Milestone 6 — Slim Page Top Bar & Clean Page Header**
+- [ ] **Milestone 7 — Build, Verify & GitHub Pages Check**

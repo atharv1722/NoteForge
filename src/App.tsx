@@ -228,11 +228,9 @@ export const WorkspaceApp: React.FC = () => {
     try {
       const { page, tree } = await apiClient.createPage({
         parentId,
-        title: 'Untitled Lecture Notes',
-        icon: parentId ? '📝' : 'eng:book',
-        cover: parentId
-          ? { type: 'none', value: '', focalY: 50 }
-          : { type: 'gradient', value: 'cyber-blueprint', focalY: 50 },
+        title: '',
+        icon: '',
+        cover: { type: 'none', value: '', focalY: 50 },
       });
       setTreeNodes(tree.nodes);
       setActivePage(page);
@@ -525,18 +523,18 @@ export const WorkspaceApp: React.FC = () => {
             </main>
           ) : (
             <div className="flex-1 flex flex-col items-center justify-center p-12 text-center">
-              <p className="text-sm text-textSecondary mb-4">
-                No active study notebook selected.
+              <p className="text-sm text-textSecondary mb-3">
+                No page open
               </p>
               <button
                 type="button"
                 onClick={() => {
                   void handleCreatePage(null);
                 }}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-accent text-white text-xs font-medium shadow-lg hover:opacity-95 transition"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-hover hover:bg-borderSubtle text-textPrimary text-xs font-medium transition"
               >
-                <FilePlus2 className="w-4 h-4" />
-                <span>Create First Study Notebook</span>
+                <FilePlus2 className="w-3.5 h-3.5 text-textSecondary" />
+                <span>+ New page</span>
               </button>
             </div>
           )}

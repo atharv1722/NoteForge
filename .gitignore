@@ -1,5 +1,6 @@
 node_modules/
 dist/
 dist-server/
+workspace_data/
 *.tmp
 .DS_Store

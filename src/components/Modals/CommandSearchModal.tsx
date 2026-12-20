@@ -85,8 +85,8 @@ export const CommandSearchModal: React.FC<{
   const quickActions: QuickAction[] = [
     {
       id: 'new-page',
-      label: 'Create New Root Notebook',
-      hint: 'Add a fresh lecture notebook',
+      label: 'New page',
+      hint: 'Create a blank page',
       icon: FilePlus2,
       run: () => {
         onClose();

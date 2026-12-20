@@ -81,27 +81,17 @@ export const TopBar: React.FC<{
 
   if (focusMode) {
     return (
-      <div className="no-print fixed top-3 right-4 z-40 flex items-center gap-2 opacity-35 hover:opacity-100 transition-opacity">
-        <span className="px-2.5 py-1 rounded-full bg-elevated/90 border border-borderSubtle text-[11px] text-textSecondary flex items-center gap-1.5 shadow">
-          {saveStatus === 'saving' ? (
-            <>
-              <Loader2 className="w-3 h-3 animate-spin text-accent" />
-              <span>Saving...</span>
-            </>
-          ) : (
-            <>
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-              <span>Saved locally</span>
-            </>
-          )}
-        </span>
+      <div className="no-print fixed top-3 right-4 z-40 flex items-center gap-2 opacity-40 hover:opacity-100 transition-opacity">
+        {saveStatus === 'saving' && (
+          <span className="text-[11px] text-textMuted">Saving...</span>
+        )}
         <button
           type="button"
           onClick={onToggleFocusMode}
           title="Exit Focus Mode (Ctrl+Shift+F)"
-          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-elevated border border-borderStrong text-xs font-medium text-textPrimary hover:bg-hover shadow-lg transition"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-elevated border border-borderSubtle text-xs text-textSecondary hover:text-textPrimary hover:bg-hover transition"
         >
-          <Minimize2 className="w-3.5 h-3.5 text-accent" />
+          <Minimize2 className="w-3.5 h-3.5" />
           <span>Exit Focus</span>
         </button>
       </div>
@@ -156,34 +146,21 @@ export const TopBar: React.FC<{
         </nav>
       </div>
 
-      {/* Right: Save Status + Search + Focus Mode + Theme + Export */}
-      <div className="flex items-center gap-1.5 shrink-0">
-        {/* Live Local Save Status Badge */}
-        <div className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-elevated border border-borderSubtle text-[11px] text-textSecondary">
-          {saveStatus === 'saving' ? (
-            <>
-              <Loader2 className="w-3 h-3 animate-spin text-accent" />
-              <span>Saving to disk...</span>
-            </>
-          ) : saveStatus === 'error' ? (
-            <>
-              <span className="w-2 h-2 rounded-full bg-rose-500" />
-              <span className="text-rose-400">Disk write error</span>
-            </>
-          ) : (
-            <>
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Saved locally</span>
-            </>
-          )}
-        </div>
+      {/* Right: Transient Saving text + quiet ghost controls */}
+      <div className="flex items-center gap-1 shrink-0">
+        {saveStatus === 'saving' && (
+          <span className="text-[11px] text-textMuted px-1.5">Saving...</span>
+        )}
+        {saveStatus === 'error' && (
+          <span className="text-[11px] text-rose-400 px-1.5">Save error</span>
+        )}
 
         {/* Quick Search Button */}
         <button
           type="button"
           onClick={onOpenSearch}
-          title="Quick Command & Search (Ctrl+K)"
-          className="p-1.5 rounded-lg text-textSecondary hover:text-textPrimary hover:bg-hover transition"
+          title="Quick Find (Ctrl+K)"
+          className="p-1.5 rounded-md text-textSecondary hover:text-textPrimary hover:bg-hover transition"
         >
           <Search className="w-4 h-4" />
         </button>
@@ -192,8 +169,8 @@ export const TopBar: React.FC<{
         <button
           type="button"
           onClick={onToggleFocusMode}
-          title="Focus Mode — Hide Sidebar & Chrome (Ctrl+Shift+F)"
-          className="p-1.5 rounded-lg text-textSecondary hover:text-textPrimary hover:bg-hover transition"
+          title="Focus Mode (Ctrl+Shift+F)"
+          className="p-1.5 rounded-md text-textSecondary hover:text-textPrimary hover:bg-hover transition"
         >
           <Maximize2 className="w-4 h-4" />
         </button>
@@ -202,38 +179,34 @@ export const TopBar: React.FC<{
         <button
           type="button"
           onClick={onToggleTheme}
-          title={
-            theme === 'dark'
-              ? 'Switch to Academic Light Mode'
-              : 'Switch to OLED Dark Mode'
-          }
-          className="p-1.5 rounded-lg text-textSecondary hover:text-textPrimary hover:bg-hover transition"
+          title="Switch theme"
+          className="p-1.5 rounded-md text-textSecondary hover:text-textPrimary hover:bg-hover transition"
         >
           {theme === 'dark' ? (
-            <Sun className="w-4 h-4 text-amber-400" />
+            <Sun className="w-4 h-4" />
           ) : (
-            <Moon className="w-4 h-4 text-slate-700" />
+            <Moon className="w-4 h-4" />
           )}
         </button>
 
-        {/* Export Dropdown (NotebookLM Ready) */}
+        {/* Quiet Ghost Export Menu */}
         <div className="relative" ref={exportRef}>
           <button
             type="button"
             disabled={!activePageId || exportingPdf}
             onClick={() => setExportOpen((prev) => !prev)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent hover:opacity-95 disabled:opacity-50 text-white text-xs font-medium shadow-sm transition"
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs text-textSecondary hover:text-textPrimary hover:bg-hover disabled:opacity-40 transition"
           >
             {exportingPdf ? (
               <>
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                <span>Generating PDF...</span>
+                <span>Exporting...</span>
               </>
             ) : (
               <>
                 <Download className="w-3.5 h-3.5" />
                 <span>Export</span>
-                <ChevronDown className="w-3.5 h-3.5 opacity-80" />
+                <ChevronDown className="w-3 h-3 opacity-70" />
               </>
             )}
           </button>

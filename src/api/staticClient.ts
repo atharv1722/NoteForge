@@ -11,10 +11,6 @@ import type {
 } from '../../shared/types';
 import { extractPlainTextIndex } from '../../shared/textExtractor';
 import { serializePageToMarkdown } from '../../shared/markdownSerializer';
-import seededTreeRaw from '../../workspace_data/tree.json';
-import seededSettingsRaw from '../../workspace_data/settings.json';
-
-const STORAGE_KEY = 'noteforge_gh_pages_demo_v1';
 
 interface DemoState {
   tree: WorkspaceTree;
@@ -22,88 +18,64 @@ interface DemoState {
   pages: Record<string, PageDocument>;
 }
 
-const seededPageModules = import.meta.glob<PageDocument>(
-  '../../workspace_data/pages/*.json',
-  { eager: true, import: 'default' }
-);
-
-function rewriteAssetUrlsInNode(node: ProseMirrorNode, baseUrl: string): ProseMirrorNode {
-  const next: ProseMirrorNode = { ...node };
-  if (next.attrs) {
-    const attrs = { ...next.attrs };
-    if (typeof attrs.src === 'string' && attrs.src.startsWith('/assets/')) {
-      attrs.src = `${baseUrl}${attrs.src.slice(1)}`;
-    }
-    if (typeof attrs.url === 'string' && attrs.url.startsWith('/assets/')) {
-      attrs.url = `${baseUrl}${attrs.url.slice(1)}`;
-    }
-    next.attrs = attrs;
-  }
-  if (next.content) {
-    next.content = next.content.map((child) => rewriteAssetUrlsInNode(child, baseUrl));
-  }
-  return next;
-}
-
-function rewriteCoverUrl(cover: PageCover, baseUrl: string): PageCover {
-  if (cover.type === 'image' && cover.value.startsWith('/assets/')) {
-    return { ...cover, value: `${baseUrl}${cover.value.slice(1)}` };
-  }
-  return { ...cover };
-}
-
 function createInitialState(): DemoState {
-  const baseUrl = import.meta.env.BASE_URL || '/';
-  const rawTree = JSON.parse(JSON.stringify(seededTreeRaw)) as WorkspaceTree;
-  const rawSettings = JSON.parse(JSON.stringify(seededSettingsRaw)) as WorkspaceSettings;
+  const now = new Date().toISOString();
+  const id = `page_${Date.now().toString(36)}_init`;
+  const emptyCover: PageCover = { type: 'none', value: '', focalY: 50 };
+  const emptyContent: ProseMirrorNode = {
+    type: 'doc',
+    content: [{ type: 'paragraph' }],
+  };
 
-  const pages: Record<string, PageDocument> = {};
-  for (const mod of Object.values(seededPageModules)) {
-    const cloned = JSON.parse(JSON.stringify(mod)) as PageDocument;
-    cloned.cover = rewriteCoverUrl(cloned.cover, baseUrl);
-    cloned.content = rewriteAssetUrlsInNode(cloned.content, baseUrl);
-    pages[cloned.id] = cloned;
-  }
+  const node: TreeNodeMeta = {
+    id,
+    parentId: null,
+    title: '',
+    icon: '',
+    cover: emptyCover,
+    order: 0,
+    createdAt: now,
+    updatedAt: now,
+    isTrashed: false,
+    trashedAt: null,
+  };
 
-  rawTree.nodes = rawTree.nodes.map((node) => ({
-    ...node,
-    cover: rewriteCoverUrl(node.cover, baseUrl),
-  }));
+  const doc: PageDocument = {
+    id,
+    title: '',
+    icon: '',
+    cover: emptyCover,
+    content: emptyContent,
+    plainTextIndex: extractPlainTextIndex('', emptyContent, [node]),
+    createdAt: now,
+    updatedAt: now,
+  };
 
   return {
-    tree: rawTree,
-    settings: rawSettings,
-    pages,
+    tree: {
+      version: 1,
+      updatedAt: now,
+      nodes: [node],
+    },
+    settings: {
+      theme: 'dark',
+      lastActivePageId: id,
+    },
+    pages: { [id]: doc },
   };
 }
 
 let memoryState: DemoState | null = null;
 
 function getState(): DemoState {
-  if (memoryState) return memoryState;
-  try {
-    const saved = window.localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      const parsed = JSON.parse(saved) as DemoState;
-      if (parsed?.tree?.nodes && parsed?.pages) {
-        memoryState = parsed;
-        return memoryState;
-      }
-    }
-  } catch {
-    // ignore storage read errors
+  if (!memoryState) {
+    memoryState = createInitialState();
   }
-  memoryState = createInitialState();
   return memoryState;
 }
 
 function persistState(state: DemoState): void {
   memoryState = state;
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch {
-    // ignore quota errors in demo mode
-  }
 }
 
 function collectDescendantIds(nodes: TreeNodeMeta[], rootId: string): Set<string> {

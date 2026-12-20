@@ -52,9 +52,7 @@ export const Sidebar: React.FC<{
   onOpenSearch,
   onDownloadBackup,
 }) => {
-  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({
-    page_ds_c: true,
-  });
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [contextMenuId, setContextMenuId] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
@@ -436,55 +434,48 @@ export const Sidebar: React.FC<{
 
   return (
     <aside className="no-print relative w-64 shrink-0 h-screen sticky top-0 bg-sidebar border-r border-borderSubtle flex flex-col select-none z-30">
-      {/* Brand Header */}
-      <div className="h-12 px-3.5 border-b border-borderSubtle flex items-center justify-between">
+      {/* Workspace Header */}
+      <div className="h-11 px-3 flex items-center justify-between">
         <div className="flex items-center gap-2 min-w-0">
-          <div className="w-6 h-6 rounded-lg bg-accent/20 border border-accent/40 flex items-center justify-center text-accent font-mono text-xs font-bold">
-            N
+          <div className="w-5 h-5 rounded bg-hover border border-borderSubtle flex items-center justify-center text-textSecondary text-[11px] font-medium shrink-0">
+            M
           </div>
-          <div className="truncate">
-            <div className="text-xs font-bold tracking-tight text-textPrimary leading-none">
-              NoteForge Local
-            </div>
-            <div className="text-[10px] text-emerald-400 font-medium mt-0.5">
-              100% Offline Disk
-            </div>
-          </div>
+          <span className="text-sm font-medium text-textPrimary truncate">
+            My Workspace
+          </span>
         </div>
 
         <button
           type="button"
           onClick={onCollapse}
-          title="Collapse Sidebar (Ctrl+\)"
-          className="p-1.5 rounded-lg text-textMuted hover:text-textPrimary hover:bg-hover transition"
+          title="Collapse sidebar (Ctrl+\)"
+          className="p-1 rounded text-textMuted hover:text-textPrimary hover:bg-hover transition"
         >
           <PanelLeftClose className="w-4 h-4" />
         </button>
       </div>
 
-      {/* Search & New Notebook Buttons */}
-      <div className="p-2.5 space-y-1.5">
+      {/* Search & New Page Controls */}
+      <div className="px-2 pb-2 space-y-0.5">
         <button
           type="button"
           onClick={onOpenSearch}
-          className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-canvas/70 hover:bg-hover border border-borderSubtle text-xs text-textSecondary hover:text-textPrimary transition"
+          className="w-full flex items-center justify-between px-2 py-1.5 rounded-md hover:bg-hover text-xs text-textSecondary hover:text-textPrimary transition"
         >
           <span className="inline-flex items-center gap-2">
             <Search className="w-3.5 h-3.5 text-textMuted" />
-            <span>Search & Commands</span>
+            <span>Search</span>
           </span>
-          <kbd className="px-1.5 py-0.5 rounded bg-elevated border border-borderSubtle font-mono text-[10px] text-textMuted">
-            Ctrl+K
-          </kbd>
+          <kbd className="text-[10px] text-textMuted font-sans">Ctrl+K</kbd>
         </button>
 
         <button
           type="button"
           onClick={() => onCreatePage(null)}
-          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-hover text-xs font-medium text-accent transition"
+          className="w-full flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-hover text-xs text-textSecondary hover:text-textPrimary transition"
         >
-          <Plus className="w-4 h-4" />
-          <span>New Root Notebook</span>
+          <Plus className="w-3.5 h-3.5 text-textMuted" />
+          <span>New page</span>
         </button>
       </div>
 
@@ -502,37 +493,48 @@ export const Sidebar: React.FC<{
         }}
         className="flex-1 overflow-y-auto px-2 py-1 space-y-0.5"
       >
-        <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-textMuted flex items-center justify-between">
-          <span>Study Notebooks</span>
-          <span>{activeNodes.length}</span>
+        <div className="px-2 py-1 text-[11px] font-medium text-textMuted flex items-center justify-between">
+          <span>Private</span>
+          <button
+            type="button"
+            title="New page"
+            onClick={() => onCreatePage(null)}
+            className="p-0.5 rounded hover:bg-hover text-textMuted hover:text-textPrimary transition"
+          >
+            <Plus className="w-3.5 h-3.5" />
+          </button>
         </div>
 
         {rootNodes.map((node) => renderTreeItem(node, 0))}
 
         {rootNodes.length === 0 && (
-          <div className="px-3 py-8 text-center text-xs text-textMuted">
-            No active notebooks. Click "+ New Root Notebook" to start.
-          </div>
+          <button
+            type="button"
+            onClick={() => onCreatePage(null)}
+            className="w-full px-2 py-1.5 rounded-md text-left text-xs text-textMuted hover:text-textSecondary hover:bg-hover transition"
+          >
+            + New page
+          </button>
         )}
       </div>
 
-      {/* Footer: Trash Drawer Trigger & 1-Click Semester Backup */}
-      <div className="p-2.5 border-t border-borderSubtle space-y-1 relative">
+      {/* Footer: Trash & Backup */}
+      <div className="p-2 border-t border-borderSubtle space-y-0.5 relative">
         <button
           type="button"
           onClick={() => setTrashOpen((prev) => !prev)}
-          className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition ${
+          className={`w-full flex items-center justify-between px-2 py-1.5 rounded-md text-xs transition ${
             trashOpen
               ? 'bg-hover text-textPrimary font-medium'
               : 'text-textSecondary hover:bg-hover hover:text-textPrimary'
           }`}
         >
           <span className="inline-flex items-center gap-2">
-            <Trash2 className="w-3.5 h-3.5" />
+            <Trash2 className="w-3.5 h-3.5 text-textMuted" />
             <span>Trash</span>
           </span>
           {trashedNodes.length > 0 && (
-            <span className="px-1.5 py-0.5 rounded-full bg-rose-500/15 text-rose-400 text-[10px] font-mono">
+            <span className="text-[11px] text-textMuted">
               {trashedNodes.length}
             </span>
           )}
@@ -541,11 +543,11 @@ export const Sidebar: React.FC<{
         <button
           type="button"
           onClick={onDownloadBackup}
-          title="Download full ./workspace_data/ .zip backup"
-          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs text-textSecondary hover:bg-hover hover:text-textPrimary transition"
+          title="Export workspace backup"
+          className="w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-xs text-textSecondary hover:bg-hover hover:text-textPrimary transition"
         >
-          <Archive className="w-3.5 h-3.5 text-emerald-400" />
-          <span>Backup Workspace (.zip)</span>
+          <Archive className="w-3.5 h-3.5 text-textMuted" />
+          <span>Export backup</span>
         </button>
 
         {/* Dedicated Trash Drawer Popover */}

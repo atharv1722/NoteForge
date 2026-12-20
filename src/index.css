@@ -217,16 +217,37 @@ html:not(.dark) .noteforge-editor .ProseMirror th code,
 
 .noteforge-editor .ProseMirror ul[data-type='taskList'] li > label {
   flex: 0 0 auto;
-  margin-top: 0.32rem;
+  margin-top: 0.28rem;
   user-select: none;
+  display: inline-flex;
+  align-items: center;
 }
 
 .noteforge-editor .ProseMirror ul[data-type='taskList'] li > label input[type='checkbox'] {
-  width: 1rem;
-  height: 1rem;
-  accent-color: #3B82F6;
+  appearance: none;
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border-radius: 3px;
+  border: 1.5px solid #6F6F6F;
+  background-color: transparent;
   cursor: pointer;
-  border-radius: 4px;
+  position: relative;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.noteforge-editor .ProseMirror ul[data-type='taskList'] li > label input[type='checkbox']:hover {
+  border-color: var(--text-secondary);
+}
+
+.noteforge-editor .ProseMirror ul[data-type='taskList'] li > label input[type='checkbox']:checked {
+  background-color: #2383E2;
+  border-color: #2383E2;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2.3 6.2L4.8 8.7L9.7 3.4' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 11px 11px;
 }
 
 .noteforge-editor .ProseMirror ul[data-type='taskList'] li > div {

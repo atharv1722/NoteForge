@@ -74,21 +74,21 @@ noteforge-local/
 ```json
 {
   "version": 1,
-  "updatedAt": "2026-12-10T10:30:00.000Z",
+  "updatedAt": "2026-12-20T10:30:00.000Z",
   "nodes": [
     {
-      "id": "page_ds_c_01",
+      "id": "page_initial_01",
       "parentId": null,
-      "title": "Data Structures in C",
-      "icon": "eng:binary",
+      "title": "",
+      "icon": "",
       "cover": {
-        "type": "gradient",
-        "value": "cyber-blueprint",
+        "type": "none",
+        "value": "",
         "focalY": 50
       },
       "order": 0,
-      "createdAt": "2026-12-10T10:00:00.000Z",
-      "updatedAt": "2026-12-10T10:30:00.000Z",
+      "createdAt": "2026-12-20T10:00:00.000Z",
+      "updatedAt": "2026-12-20T10:30:00.000Z",
       "isTrashed": false,
       "trashedAt": null
     }
@@ -99,28 +99,30 @@ noteforge-local/
 ### 2.2 Page Document & Search Index (`./workspace_data/pages/<pageId>.json`)
 ```json
 {
-  "id": "page_ds_c_01",
-  "title": "Data Structures in C",
-  "icon": "eng:binary",
+  "id": "page_initial_01",
+  "title": "",
+  "icon": "",
   "cover": {
-    "type": "gradient",
-    "value": "cyber-blueprint",
+    "type": "none",
+    "value": "",
     "focalY": 50
   },
   "content": {
     "type": "doc",
-    "content": []
+    "content": [
+      { "type": "paragraph" }
+    ]
   },
   "plainTextIndex": {
-    "title": "Data Structures in C",
-    "headings": ["Arrays & Memory Layout", "Linked Lists"],
-    "codeBlocks": ["struct Node { int data; struct Node* next; };"],
-    "mathFormulas": ["loc(a[k]) = Base(a) + w(k - lower)", "O(n^2)"],
-    "bodyText": "Contiguous memory allocation enables O(1) random access...",
-    "fullText": "Data Structures in C Arrays & Memory Layout..."
+    "title": "",
+    "headings": [],
+    "codeBlocks": [],
+    "mathFormulas": [],
+    "bodyText": "",
+    "fullText": ""
   },
-  "createdAt": "2026-12-10T10:00:00.000Z",
-  "updatedAt": "2026-12-10T10:30:00.000Z"
+  "createdAt": "2026-12-20T10:00:00.000Z",
+  "updatedAt": "2026-12-20T10:30:00.000Z"
 }
 ```
 

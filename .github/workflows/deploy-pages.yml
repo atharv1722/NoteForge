@@ -32,12 +32,9 @@ jobs:
 
       - name: Build static GitHub Pages bundle
         env:
-          VITE_STATIC_DEMO: "true"
           VITE_BASE: /${{ github.event.repository.name }}/
         run: |
           npm run build:client
-          mkdir -p dist/assets
-          cp -r workspace_data/assets/* dist/assets/
           cp dist/index.html dist/404.html
 
       - name: Upload Pages artifact

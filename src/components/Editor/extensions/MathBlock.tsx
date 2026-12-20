@@ -75,12 +75,12 @@ const MathBlockView: React.FC<NodeViewProps> = ({
             setEditing(true);
           }
         }}
-        className={`rounded-xl border transition px-5 py-4 ${
+        className={`rounded-md border transition px-4 py-3 ${
           isPrintMode
             ? 'border-transparent bg-transparent py-2'
             : editing || selected
-            ? 'border-accent bg-elevated/90 shadow-lg'
-            : 'border-borderSubtle/70 bg-elevated/40 hover:border-borderStrong cursor-pointer'
+            ? 'border-borderSubtle bg-elevated'
+            : 'border-transparent bg-transparent hover:bg-hover/60 cursor-pointer'
         }`}
       >
         <div

@@ -83,17 +83,22 @@ export const PageIconView: React.FC<{
   size?: 'sm' | 'md' | 'lg' | 'xl';
   className?: string;
 }> = ({ icon, size = 'md', className = '' }) => {
-  if (icon && icon.startsWith('eng:')) {
+  const sizeClasses =
+    size === 'sm'
+      ? 'w-4 h-4'
+      : size === 'md'
+      ? 'w-[18px] h-[18px]'
+      : size === 'lg'
+      ? 'w-7 h-7'
+      : 'w-9 h-9';
+
+  if (!icon) {
+    return <FileText className={`${sizeClasses} shrink-0 ${className}`} />;
+  }
+
+  if (icon.startsWith('eng:')) {
     const found = ENGINEERING_ICONS.find((item) => item.id === icon);
     const IconComp = found ? found.Component : FileText;
-    const sizeClasses =
-      size === 'sm'
-        ? 'w-4 h-4'
-        : size === 'md'
-        ? 'w-[18px] h-[18px]'
-        : size === 'lg'
-        ? 'w-7 h-7'
-        : 'w-9 h-9';
     return <IconComp className={`${sizeClasses} shrink-0 ${className}`} />;
   }
 
@@ -108,7 +113,7 @@ export const PageIconView: React.FC<{
 
   return (
     <span className={`inline-flex items-center justify-center select-none shrink-0 ${textClasses} ${className}`}>
-      {icon || '📝'}
+      {icon}
     </span>
   );
 };

@@ -19,7 +19,6 @@ import {
   enqueueFileOperation,
   readJsonFile,
 } from './atomicFs.js';
-import { seedInitialWorkspace } from './seedWorkspace.js';
 
 export const WORKSPACE_DIR = path.resolve(process.cwd(), 'workspace_data');
 export const TREE_FILE = path.join(WORKSPACE_DIR, 'tree.json');
@@ -41,6 +40,47 @@ export function generatePageId(): string {
   return `page_${ts}_${rand}`;
 }
 
+async function createInitialBlankWorkspace(): Promise<void> {
+  const now = new Date().toISOString();
+  const id = generatePageId();
+  const emptyCover: PageCover = { type: 'none', value: '', focalY: 50 };
+  const emptyContent: ProseMirrorNode = {
+    type: 'doc',
+    content: [{ type: 'paragraph' }],
+  };
+
+  const node: TreeNodeMeta = {
+    id,
+    parentId: null,
+    title: '',
+    icon: '',
+    cover: emptyCover,
+    order: 0,
+    createdAt: now,
+    updatedAt: now,
+    isTrashed: false,
+    trashedAt: null,
+  };
+
+  const doc: PageDocument = {
+    id,
+    title: '',
+    icon: '',
+    cover: emptyCover,
+    content: emptyContent,
+    plainTextIndex: extractPlainTextIndex('', emptyContent, [node]),
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  await atomicWriteJson(path.join(PAGES_DIR, `${id}.json`), doc);
+  await atomicWriteJson(TREE_FILE, {
+    version: 1,
+    updatedAt: now,
+    nodes: [node],
+  } satisfies WorkspaceTree);
+}
+
 export async function initializeWorkspaceStorage(): Promise<void> {
   await fs.mkdir(WORKSPACE_DIR, { recursive: true });
   await fs.mkdir(PAGES_DIR, { recursive: true });
@@ -48,11 +88,7 @@ export async function initializeWorkspaceStorage(): Promise<void> {
 
   const existingTree = await readJsonFile<WorkspaceTree>(TREE_FILE);
   if (!existingTree) {
-    await seedInitialWorkspace({
-      treeFile: TREE_FILE,
-      pagesDir: PAGES_DIR,
-      assetsDir: ASSETS_DIR,
-    });
+    await createInitialBlankWorkspace();
   }
 
   const existingSettings = await readJsonFile<WorkspaceSettings>(SETTINGS_FILE);
@@ -132,8 +168,8 @@ export async function createPage(input: {
   const id = generatePageId();
   const now = new Date().toISOString();
   const parentId = input.parentId ?? null;
-  const title = input.title !== undefined ? input.title : 'Untitled';
-  const icon = input.icon ?? '📝';
+  const title = input.title !== undefined ? input.title : '';
+  const icon = input.icon ?? '';
   const cover: PageCover = input.cover ?? {
     type: 'none',
     value: '',
