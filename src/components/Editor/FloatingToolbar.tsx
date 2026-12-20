@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { BubbleMenu, type Editor } from '@tiptap/react';
+import { AllSelection } from '@tiptap/pm/state';
 import {
   Bold,
   Check,
@@ -89,13 +90,16 @@ export const FloatingToolbar: React.FC<{
               name: 'preventOverflow',
               options: {
                 boundary: containerRef?.current ?? 'clippingParents',
+                altAxis: true,
+                tether: false,
                 padding: 8,
               },
             },
             {
               name: 'flip',
               options: {
-                fallbackPlacements: ['bottom', 'top-start', 'bottom-start'],
+                boundary: containerRef?.current ?? 'clippingParents',
+                fallbackPlacements: ['bottom', 'bottom-start', 'top-start'],
               },
             },
           ],
@@ -106,6 +110,7 @@ export const FloatingToolbar: React.FC<{
         if (!ed.isEditable) return false;
         const { selection } = state;
         if (selection.empty) return false;
+        if (selection instanceof AllSelection) return false;
         if (ed.isActive('codeBlock')) return false;
         if (ed.isActive('imageBlock') || ed.isActive('mathBlock')) return false;
         const text = state.doc.textBetween(selection.from, selection.to, ' ');

@@ -6,7 +6,7 @@ import {
   ReactNodeViewRenderer,
   type NodeViewProps,
 } from '@tiptap/react';
-import { AllSelection, Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
+import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import { createLowlight } from 'lowlight';
 import c from 'highlight.js/lib/languages/c';
 import cpp from 'highlight.js/lib/languages/cpp';
@@ -434,27 +434,6 @@ export const CustomCodeBlock = CodeBlockLowlight.extend({
   addKeyboardShortcuts() {
     return {
       ...this.parent?.(),
-
-      // Smart Ctrl+A / Cmd+A: first press selects entire code block; second press selects whole document
-      'Mod-a': ({ editor }) => {
-        const { state, view } = editor;
-        const { $from, from, to } = state.selection;
-        if ($from.parent.type.name !== 'codeBlock') return false;
-
-        const blockStart = $from.start();
-        const blockEnd = $from.end();
-        const alreadyFullBlock = from === blockStart && to === blockEnd;
-
-        if (alreadyFullBlock) {
-          view.dispatch(state.tr.setSelection(new AllSelection(state.doc)));
-          return true;
-        }
-
-        view.dispatch(
-          state.tr.setSelection(TextSelection.create(state.doc, blockStart, blockEnd))
-        );
-        return true;
-      },
 
       // VS Code-style auto-indent on Enter inside code blocks
       Enter: ({ editor }) => {
