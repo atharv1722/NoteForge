@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { InputRule, mergeAttributes, Node } from '@tiptap/core';
 import {
   NodeViewWrapper,
@@ -31,6 +32,14 @@ const MathBlockView: React.FC<NodeViewProps> = ({
     Boolean(node.attrs.autoEdit) || !latex.trim()
   );
   const [draft, setDraft] = useState<string>(latex);
+  const [popoverPos, setPopoverPos] = useState<{
+    top: number;
+    left: number;
+    width: number;
+  } | null>(null);
+
+  const blockRef = useRef<HTMLDivElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -43,16 +52,61 @@ const MathBlockView: React.FC<NodeViewProps> = ({
     }
   }, [node.attrs.autoEdit, updateAttributes]);
 
+  const recomputePosition = useCallback(() => {
+    const el = blockRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const popoverWidth = Math.min(520, Math.max(340, rect.width));
+    const popoverHeight = 250;
+    const centerLeft = rect.left + (rect.width - popoverWidth) / 2;
+    const left = Math.max(
+      12,
+      Math.min(centerLeft, window.innerWidth - popoverWidth - 12)
+    );
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const top =
+      spaceBelow < popoverHeight + 12 && rect.top > popoverHeight + 12
+        ? rect.top - popoverHeight - 8
+        : rect.bottom + 8;
+
+    setPopoverPos({ top: Math.max(12, top), left, width: popoverWidth });
+  }, []);
+
   useEffect(() => {
-    if (editing && !isPrintMode) {
-      setTimeout(() => textareaRef.current?.focus(), 15);
+    if (!editing || isPrintMode) {
+      setPopoverPos(null);
+      return;
     }
-  }, [editing, isPrintMode]);
+    recomputePosition();
+    setTimeout(() => textareaRef.current?.focus(), 15);
+
+    const onOutside = (e: MouseEvent) => {
+      const target = e.target as globalThis.Node;
+      if (
+        popoverRef.current &&
+        !popoverRef.current.contains(target) &&
+        !(blockRef.current && blockRef.current.contains(target))
+      ) {
+        updateAttributes({ latex: draft.trim(), autoEdit: false });
+        setEditing(false);
+      }
+    };
+    const onViewport = () => recomputePosition();
+
+    document.addEventListener('mousedown', onOutside);
+    window.addEventListener('resize', onViewport);
+    window.addEventListener('scroll', onViewport, true);
+    return () => {
+      document.removeEventListener('mousedown', onOutside);
+      window.removeEventListener('resize', onViewport);
+      window.removeEventListener('scroll', onViewport, true);
+    };
+  }, [editing, isPrintMode, draft, updateAttributes, recomputePosition]);
 
   const renderedHtml = useMemo(() => {
     const source =
       (editing ? draft : latex).trim() ||
-      '\\text{Enter LaTeX equation, e.g. } f(n) = \\mathcal{O}(n \\log n)';
+      '\\text{Click to add a LaTeX equation}';
     return katex.renderToString(source, {
       throwOnError: false,
       displayMode: true,
@@ -67,37 +121,53 @@ const MathBlockView: React.FC<NodeViewProps> = ({
   };
 
   return (
-    <NodeViewWrapper className="noteforge-math-block noteforge-avoid-break my-3">
+    <NodeViewWrapper className="noteforge-math-block noteforge-avoid-break my-2.5">
       <div
+        ref={blockRef}
         onClick={() => {
           if (!isPrintMode && editor.isEditable && !editing) {
             setDraft(latex);
             setEditing(true);
           }
         }}
-        className={`rounded-md border transition px-4 py-3 ${
+        className={`rounded-md transition px-3 py-2.5 ${
           isPrintMode
-            ? 'border-transparent bg-transparent py-2'
+            ? 'bg-transparent py-2'
             : editing || selected
-            ? 'border-borderSubtle bg-elevated'
-            : 'border-transparent bg-transparent hover:bg-hover/60 cursor-pointer'
+            ? 'bg-hover/70 cursor-pointer'
+            : 'bg-transparent hover:bg-hover/50 cursor-pointer'
         }`}
       >
         <div
-          className="overflow-x-auto text-center py-1"
+          className={`overflow-x-auto text-center py-0.5 ${
+            !latex.trim() && !editing ? 'text-textMuted text-sm' : ''
+          }`}
           dangerouslySetInnerHTML={{ __html: renderedHtml }}
         />
+      </div>
 
-        {editing && !isPrintMode && editor.isEditable && (
+      {editing &&
+        popoverPos &&
+        !isPrintMode &&
+        editor.isEditable &&
+        createPortal(
           <div
+            ref={popoverRef}
             contentEditable={false}
             onClick={(e) => e.stopPropagation()}
-            className="no-print mt-3 pt-3 border-t border-borderSubtle space-y-2"
+            style={{
+              position: 'fixed',
+              top: popoverPos.top,
+              left: popoverPos.left,
+              width: popoverPos.width,
+              zIndex: 9999,
+            }}
+            className="no-print rounded-xl notion-popover p-3 space-y-2.5"
           >
             <div className="flex items-center justify-between flex-wrap gap-1.5">
               <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-textSecondary">
                 <FunctionSquare className="w-3.5 h-3.5 text-accent" />
-                Display LaTeX Drawer
+                Block Equation (KaTeX)
               </span>
               <div className="flex items-center gap-1 flex-wrap">
                 {STEM_SNIPPETS.map((item) => (
@@ -139,13 +209,17 @@ const MathBlockView: React.FC<NodeViewProps> = ({
               className="w-full rounded-lg bg-canvas border border-borderSubtle px-3 py-2 font-mono text-xs text-textPrimary placeholder:text-textMuted focus:outline-none focus:border-accent resize-y"
             />
 
+            <div className="rounded-lg bg-canvas/70 border border-borderSubtle px-3 py-2 text-center overflow-x-auto">
+              <div dangerouslySetInnerHTML={{ __html: renderedHtml }} />
+            </div>
+
             <div className="flex items-center justify-between text-[11px] text-textMuted">
-              <span>Press Ctrl+Enter or click Done to close drawer</span>
+              <span>Ctrl+Enter or Done to save</span>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => deleteNode()}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-rose-400 hover:bg-rose-500/15 transition"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[var(--notion-text-red)] hover:bg-hover transition"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   Remove
@@ -160,9 +234,9 @@ const MathBlockView: React.FC<NodeViewProps> = ({
                 </button>
               </div>
             </div>
-          </div>
+          </div>,
+          document.body
         )}
-      </div>
     </NodeViewWrapper>
   );
 };

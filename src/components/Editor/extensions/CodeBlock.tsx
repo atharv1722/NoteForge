@@ -14,11 +14,14 @@ import matlab from 'highlight.js/lib/languages/matlab';
 import python from 'highlight.js/lib/languages/python';
 import javascript from 'highlight.js/lib/languages/javascript';
 import typescript from 'highlight.js/lib/languages/typescript';
+import xml from 'highlight.js/lib/languages/xml';
+import css from 'highlight.js/lib/languages/css';
 import bash from 'highlight.js/lib/languages/bash';
 import sql from 'highlight.js/lib/languages/sql';
 import json from 'highlight.js/lib/languages/json';
+import yaml from 'highlight.js/lib/languages/yaml';
 import plaintext from 'highlight.js/lib/languages/plaintext';
-import { Check, ChevronDown, Copy, Hash, Search } from 'lucide-react';
+import { Check, ChevronDown, Copy, Hash, Search, WrapText } from 'lucide-react';
 import { useWorkspaceContext } from '../../../context/WorkspaceContext';
 
 export const lowlight = createLowlight();
@@ -28,9 +31,12 @@ lowlight.register('matlab', matlab);
 lowlight.register('python', python);
 lowlight.register('javascript', javascript);
 lowlight.register('typescript', typescript);
+lowlight.register('html', xml);
+lowlight.register('css', css);
 lowlight.register('bash', bash);
 lowlight.register('sql', sql);
 lowlight.register('json', json);
+lowlight.register('yaml', yaml);
 lowlight.register('plaintext', plaintext);
 
 lowlight.registerAlias({
@@ -39,7 +45,9 @@ lowlight.registerAlias({
   python: ['py'],
   javascript: ['js'],
   typescript: ['ts'],
+  html: ['xml', 'svg', 'markup'],
   bash: ['sh', 'shell', 'zsh'],
+  yaml: ['yml'],
   plaintext: ['text', 'txt'],
 });
 
@@ -55,9 +63,12 @@ export const SUPPORTED_LANGUAGES: LanguageOption[] = [
   { value: 'python', label: 'Python' },
   { value: 'javascript', label: 'JavaScript' },
   { value: 'typescript', label: 'TypeScript' },
+  { value: 'html', label: 'HTML' },
+  { value: 'css', label: 'CSS' },
   { value: 'bash', label: 'Bash' },
   { value: 'sql', label: 'SQL' },
   { value: 'json', label: 'JSON' },
+  { value: 'yaml', label: 'YAML' },
   { value: 'plaintext', label: 'Plain Text' },
 ];
 
@@ -74,6 +85,7 @@ const CodeBlockView: React.FC<NodeViewProps> = ({
 
   const language = String(node.attrs.language || 'plaintext').toLowerCase();
   const showLineNumbers = node.attrs.showLineNumbers !== false;
+  const wrapLines = Boolean(node.attrs.wrapLines);
 
   const activeLangLabel =
     SUPPORTED_LANGUAGES.find((l) => l.value === language)?.label ??
@@ -194,21 +206,37 @@ const CodeBlockView: React.FC<NodeViewProps> = ({
         {!isPrintMode && (
           <div className="no-print flex items-center gap-1.5">
             {editor.isEditable && (
-              <button
-                type="button"
-                title="Toggle line numbers"
-                onClick={() =>
-                  updateAttributes({ showLineNumbers: !showLineNumbers })
-                }
-                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium transition ${
-                  showLineNumbers
-                    ? 'bg-hover text-textPrimary'
-                    : 'text-textMuted hover:text-textPrimary hover:bg-hover'
-                }`}
-              >
-                <Hash className="w-3 h-3" />
-                <span>Lines</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  title="Toggle word wrap"
+                  onClick={() => updateAttributes({ wrapLines: !wrapLines })}
+                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium transition ${
+                    wrapLines
+                      ? 'bg-hover text-textPrimary'
+                      : 'text-textMuted hover:text-textPrimary hover:bg-hover'
+                  }`}
+                >
+                  <WrapText className="w-3 h-3" />
+                  <span>Wrap</span>
+                </button>
+
+                <button
+                  type="button"
+                  title="Toggle line numbers"
+                  onClick={() =>
+                    updateAttributes({ showLineNumbers: !showLineNumbers })
+                  }
+                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium transition ${
+                    showLineNumbers
+                      ? 'bg-hover text-textPrimary'
+                      : 'text-textMuted hover:text-textPrimary hover:bg-hover'
+                  }`}
+                >
+                  <Hash className="w-3 h-3" />
+                  <span>Lines</span>
+                </button>
+              </>
             )}
 
             <button
@@ -249,8 +277,19 @@ const CodeBlockView: React.FC<NodeViewProps> = ({
             ))}
           </div>
         )}
-        <pre className="flex-1 m-0 py-3.5 px-4 overflow-x-auto bg-transparent">
-          <NodeViewContent as="code" className={`language-${language} block outline-none`} />
+        <pre
+          className={`flex-1 m-0 py-3.5 px-4 bg-transparent ${
+            wrapLines
+              ? 'whitespace-pre-wrap break-words overflow-x-hidden'
+              : 'overflow-x-auto'
+          }`}
+        >
+          <NodeViewContent
+            as="code"
+            className={`language-${language} block outline-none ${
+              wrapLines ? 'whitespace-pre-wrap break-words' : ''
+            }`}
+          />
         </pre>
       </div>
     </NodeViewWrapper>
@@ -281,6 +320,14 @@ export const CustomCodeBlock = CodeBlockLowlight.extend({
           element.getAttribute('data-line-numbers') !== 'false',
         renderHTML: (attributes) => ({
           'data-line-numbers': attributes.showLineNumbers !== false ? 'true' : 'false',
+        }),
+      },
+      wrapLines: {
+        default: false,
+        parseHTML: (element) =>
+          element.getAttribute('data-wrap-lines') === 'true',
+        renderHTML: (attributes) => ({
+          'data-wrap-lines': attributes.wrapLines ? 'true' : 'false',
         }),
       },
     };

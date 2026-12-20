@@ -5,6 +5,7 @@ import {
   AlignLeft,
   AlignRight,
   Columns,
+  PanelLeft,
   PanelTop,
   Plus,
   Rows,
@@ -82,7 +83,17 @@ export const TableControls: React.FC<{ editor: Editor }> = ({ editor }) => {
           className="inline-flex items-center gap-1 px-2 py-1 rounded-md hover:bg-hover text-textSecondary hover:text-textPrimary transition"
         >
           <PanelTop className="w-3.5 h-3.5" />
-          <span>Header</span>
+          <span>Header Row</span>
+        </button>
+
+        <button
+          type="button"
+          title="Toggle Header Column"
+          onClick={() => editor.chain().focus().toggleHeaderColumn().run()}
+          className="inline-flex items-center gap-1 px-2 py-1 rounded-md hover:bg-hover text-textSecondary hover:text-textPrimary transition"
+        >
+          <PanelLeft className="w-3.5 h-3.5" />
+          <span>Header Col</span>
         </button>
 
         <span className="w-px h-3.5 bg-borderSubtle mx-0.5" />

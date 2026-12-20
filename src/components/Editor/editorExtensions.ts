@@ -22,6 +22,7 @@ import { ColumnItem, ColumnList } from './extensions/ColumnsBlock';
 import { TabPanel, TabsBlock } from './extensions/TabsBlock';
 import { TableOfContentsBlock } from './extensions/TableOfContentsBlock';
 import { SyncedBlock } from './extensions/SyncedBlock';
+import { EmbedBlock } from './extensions/EmbedBlock';
 import {
   CustomTable,
   CustomTableCell,
@@ -79,6 +80,7 @@ export function createNoteForgeExtensions(options?: {
     TabsBlock,
     TableOfContentsBlock,
     SyncedBlock,
+    EmbedBlock,
     BlockColor,
     TypographyAndInputRules,
   ];

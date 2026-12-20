@@ -8,6 +8,7 @@ import {
 import {
   AlignCenter,
   AlignLeft,
+  AlignRight,
   ImagePlus,
   Loader2,
   Maximize2,
@@ -30,7 +31,7 @@ const ImageBlockView: React.FC<NodeViewProps> = ({
   const alt = String(node.attrs.alt || '');
   const caption = String(node.attrs.caption || '');
   const width = Math.min(100, Math.max(25, Number(node.attrs.width || 85)));
-  const align = (node.attrs.align as 'left' | 'center' | 'full') || 'center';
+  const align = (node.attrs.align as 'left' | 'center' | 'right' | 'full') || 'center';
 
   const [uploading, setUploading] = useState(false);
   const [resizingWidth, setResizingWidth] = useState<number | null>(null);
@@ -160,8 +161,8 @@ const ImageBlockView: React.FC<NodeViewProps> = ({
   const justifyClass =
     align === 'left'
       ? 'justify-start'
-      : align === 'full'
-      ? 'justify-center'
+      : align === 'right'
+      ? 'justify-end'
       : 'justify-center';
 
   return (
@@ -230,6 +231,22 @@ const ImageBlockView: React.FC<NodeViewProps> = ({
                     }`}
                   >
                     <AlignCenter className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    title="Align Right"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      updateAttributes({
+                        align: 'right',
+                        width: align === 'full' ? 75 : width,
+                      });
+                    }}
+                    className={`p-1 rounded ${
+                      align === 'right' ? 'bg-accent text-white' : 'hover:bg-white/15'
+                    }`}
+                  >
+                    <AlignRight className="w-3.5 h-3.5" />
                   </button>
                   <button
                     type="button"

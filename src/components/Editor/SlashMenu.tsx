@@ -9,6 +9,7 @@ import {
   FileUp,
   FolderKanban,
   FunctionSquare,
+  Globe,
   Heading1,
   Heading2,
   Heading3,
@@ -470,6 +471,25 @@ export const SLASH_COMMANDS: SlashCommandItem[] = [
         .insertContent({
           type: 'fileAttachment',
           attrs: { url: '', filename: '', size: 0 },
+        })
+        .run();
+    },
+  },
+  {
+    id: 'embed',
+    title: 'Embed (YouTube / PDF)',
+    description: 'Embed a YouTube video, inline PDF preview, or web iframe',
+    category: 'Media & Files',
+    keywords: ['embed', 'youtube', 'video', 'pdf', 'iframe', 'media'],
+    shortcut: '/embed',
+    icon: Globe,
+    execute: (editor) => {
+      editor
+        .chain()
+        .focus()
+        .insertContent({
+          type: 'embedBlock',
+          attrs: { url: '', kind: 'iframe', title: '', height: 460 },
         })
         .run();
     },
