@@ -1,0 +1,613 @@
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/500.css';
+@import '@fontsource/inter/600.css';
+@import '@fontsource/inter/700.css';
+@import '@fontsource/jetbrains-mono/400.css';
+@import '@fontsource/jetbrains-mono/500.css';
+@import '@fontsource/jetbrains-mono/600.css';
+@import 'katex/dist/katex.min.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* =========================================================
+   Notion Design System — 3 Themes & 10-Color Palette Tokens
+   ========================================================= */
+
+/* 1. Notion Light */
+:root,
+html[data-theme='light'] {
+  --bg-canvas: #FFFFFF;
+  --bg-sidebar: #F7F6F3;
+  --bg-elevated: #FFFFFF;
+  --bg-hover: #EFEFED;
+  --bg-active: #E8E7E4;
+  --border-subtle: #E9E9E7;
+  --border-strong: #D9D9D6;
+  --text-primary: #373530;
+  --text-secondary: #787774;
+  --text-muted: #9B9A97;
+  --accent-primary: #2383E2;
+  --code-bg: #F7F6F3;
+  --code-border: #E9E9E7;
+  --table-header-bg: #F7F6F3;
+  --popover-shadow: 0 4px 20px rgba(15, 15, 15, 0.08), 0 0 0 1px rgba(15, 15, 15, 0.05);
+
+  /* Notion 10-Color Palette — Light Mode (Text, Inline Highlight, Block Surface) */
+  --notion-text-default: #373530;
+  --notion-text-gray: #787774;
+  --notion-text-brown: #9F6B53;
+  --notion-text-orange: #D9730D;
+  --notion-text-yellow: #CB912F;
+  --notion-text-green: #448361;
+  --notion-text-blue: #337EA9;
+  --notion-text-purple: #9065B0;
+  --notion-text-pink: #C14C8A;
+  --notion-text-red: #D44C47;
+
+  --notion-highlight-default: transparent;
+  --notion-highlight-gray: #F1F1EF;
+  --notion-highlight-brown: #F4EEEE;
+  --notion-highlight-orange: #FBECDD;
+  --notion-highlight-yellow: #FBF3DB;
+  --notion-highlight-green: #EDF3EC;
+  --notion-highlight-blue: #E7F3F8;
+  --notion-highlight-purple: #F6F3F9;
+  --notion-highlight-pink: #FAF1F5;
+  --notion-highlight-red: #FDEBEC;
+
+  --notion-block-bg-default: transparent;
+  --notion-block-bg-gray: #F1F1EF;
+  --notion-block-bg-brown: #F4EEEE;
+  --notion-block-bg-orange: #FBECDD;
+  --notion-block-bg-yellow: #FBF3DB;
+  --notion-block-bg-green: #EDF3EC;
+  --notion-block-bg-blue: #E7F3F8;
+  --notion-block-bg-purple: #F6F3F9;
+  --notion-block-bg-pink: #FAF1F5;
+  --notion-block-bg-red: #FDEBEC;
+}
+
+/* 2. Notion Dark (Default) */
+html.dark,
+html[data-theme='dark'] {
+  --bg-canvas: #191919;
+  --bg-sidebar: #202020;
+  --bg-elevated: #252525;
+  --bg-hover: #2F2F2F;
+  --bg-active: #373737;
+  --border-subtle: #373737;
+  --border-strong: #474747;
+  --text-primary: #E6E6E6;
+  --text-secondary: #9B9B9B;
+  --text-muted: #6F6F6F;
+  --accent-primary: #2383E2;
+  --code-bg: #202020;
+  --code-border: #373737;
+  --table-header-bg: #242424;
+  --popover-shadow: 0 8px 28px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(255, 255, 255, 0.06);
+
+  /* Notion 10-Color Palette — Dark Mode (Text, Inline Highlight, Block Surface) */
+  --notion-text-default: #E6E6E6;
+  --notion-text-gray: #9B9B9B;
+  --notion-text-brown: #BA856F;
+  --notion-text-orange: #C77D48;
+  --notion-text-yellow: #CA9849;
+  --notion-text-green: #529E72;
+  --notion-text-blue: #5E87C9;
+  --notion-text-purple: #9D68D3;
+  --notion-text-pink: #D15796;
+  --notion-text-red: #DF5452;
+
+  --notion-highlight-default: transparent;
+  --notion-highlight-gray: rgba(155, 155, 155, 0.22);
+  --notion-highlight-brown: rgba(186, 133, 111, 0.24);
+  --notion-highlight-orange: rgba(199, 125, 72, 0.25);
+  --notion-highlight-yellow: rgba(202, 152, 73, 0.25);
+  --notion-highlight-green: rgba(82, 158, 114, 0.24);
+  --notion-highlight-blue: rgba(46, 124, 209, 0.26);
+  --notion-highlight-purple: rgba(157, 104, 211, 0.25);
+  --notion-highlight-pink: rgba(209, 87, 150, 0.24);
+  --notion-highlight-red: rgba(223, 84, 82, 0.25);
+
+  --notion-block-bg-default: transparent;
+  --notion-block-bg-gray: #252525;
+  --notion-block-bg-brown: #2E2724;
+  --notion-block-bg-orange: #36291F;
+  --notion-block-bg-yellow: #372E20;
+  --notion-block-bg-green: #242B26;
+  --notion-block-bg-blue: #1F282D;
+  --notion-block-bg-purple: #2A2430;
+  --notion-block-bg-pink: #2E2328;
+  --notion-block-bg-red: #332523;
+}
+
+/* 3. OLED Black */
+html[data-theme='oled'] {
+  --bg-canvas: #000000;
+  --bg-sidebar: #0B0B0B;
+  --bg-elevated: #141414;
+  --bg-hover: #1F1F1F;
+  --bg-active: #282828;
+  --border-subtle: #262626;
+  --border-strong: #383838;
+  --text-primary: #E6E6E6;
+  --text-secondary: #9B9B9B;
+  --text-muted: #6F6F6F;
+  --accent-primary: #2383E2;
+  --code-bg: #0D0D0D;
+  --code-border: #262626;
+  --table-header-bg: #121212;
+  --popover-shadow: 0 10px 30px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  margin: 0;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+::selection {
+  background-color: rgba(35, 131, 226, 0.28);
+}
+
+.notion-popover {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--popover-shadow);
+}
+
+.notion-font-sans {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+.notion-font-serif {
+  font-family: 'Lyon-Text', Georgia, Cambria, 'Times New Roman', Times, serif;
+}
+
+.notion-font-mono {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+code,
+pre,
+.font-mono {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+/* Restrained Notion scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(155, 155, 155, 0.22);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(155, 155, 155, 0.38);
+}
+
+/* =========================================================
+   TipTap v2 ProseMirror Core Typography & Reading Column
+   ========================================================= */
+.noteforge-editor .ProseMirror {
+  outline: none;
+  min-height: 50vh;
+  font-size: 16px;
+  line-height: 1.62;
+  color: var(--text-primary);
+}
+
+.noteforge-small-text .noteforge-editor .ProseMirror {
+  font-size: 14px;
+  line-height: 1.58;
+}
+
+.noteforge-editor .ProseMirror > * + * {
+  margin-top: 0.45rem;
+}
+
+.noteforge-editor .ProseMirror p.is-empty::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: var(--text-secondary);
+  opacity: 0.55;
+  pointer-events: none;
+  height: 0;
+}
+
+.noteforge-editor .ProseMirror h1 {
+  font-size: 1.875em;
+  line-height: 1.3;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  margin-top: 1.65rem;
+  margin-bottom: 0.35rem;
+}
+
+.noteforge-editor .ProseMirror h2 {
+  font-size: 1.5em;
+  line-height: 1.33;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin-top: 1.35rem;
+  margin-bottom: 0.25rem;
+}
+
+.noteforge-editor .ProseMirror h3 {
+  font-size: 1.25em;
+  line-height: 1.38;
+  font-weight: 600;
+  margin-top: 1.05rem;
+  margin-bottom: 0.2rem;
+}
+
+.noteforge-editor .ProseMirror p code,
+.noteforge-editor .ProseMirror li code,
+.noteforge-editor .ProseMirror td code,
+.noteforge-editor .ProseMirror th code {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.85em;
+  padding: 0.15em 0.4em;
+  border-radius: 4px;
+  background-color: var(--bg-hover);
+  color: var(--notion-text-red);
+}
+
+.noteforge-print-root .ProseMirror code:not(pre code) {
+  background-color: #F1F1EF;
+  color: #EB5757;
+}
+
+.noteforge-editor .ProseMirror a {
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-decoration-color: var(--text-muted);
+  text-underline-offset: 3px;
+  cursor: pointer;
+  transition: color 120ms ease, text-decoration-color 120ms ease;
+}
+
+.noteforge-editor .ProseMirror a:hover {
+  color: var(--accent-primary);
+  text-decoration-color: var(--accent-primary);
+}
+
+.noteforge-editor .ProseMirror blockquote {
+  border-left: 3px solid var(--text-primary);
+  padding: 0.15rem 0 0.15rem 0.95rem;
+  margin: 0.6rem 0;
+  color: var(--text-primary);
+}
+
+.noteforge-editor .ProseMirror hr {
+  border: none;
+  border-top: 1px solid var(--border-subtle);
+  margin: 1.15rem 0;
+}
+
+/* Multi-level Bulleted & Ordered Lists */
+.noteforge-editor .ProseMirror ul:not([data-type='taskList']) {
+  list-style-type: disc;
+  padding-left: 1.5rem;
+  margin: 0.25rem 0;
+}
+.noteforge-editor .ProseMirror ul:not([data-type='taskList']) ul {
+  list-style-type: circle;
+}
+.noteforge-editor .ProseMirror ul:not([data-type='taskList']) ul ul {
+  list-style-type: square;
+}
+
+.noteforge-editor .ProseMirror ol {
+  list-style-type: decimal;
+  padding-left: 1.5rem;
+  margin: 0.25rem 0;
+}
+.noteforge-editor .ProseMirror ol ol {
+  list-style-type: lower-alpha;
+}
+.noteforge-editor .ProseMirror ol ol ol {
+  list-style-type: lower-roman;
+}
+
+.noteforge-editor .ProseMirror li > p {
+  margin: 0.12rem 0;
+}
+
+/* Notion-style Rounded-Square 16px To-Do Checkboxes */
+.noteforge-editor .ProseMirror ul[data-type='taskList'] {
+  list-style: none;
+  padding-left: 0.1rem;
+  margin: 0.35rem 0;
+}
+
+.noteforge-editor .ProseMirror ul[data-type='taskList'] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0.2rem 0;
+}
+
+.noteforge-editor .ProseMirror ul[data-type='taskList'] li > label {
+  flex: 0 0 auto;
+  margin-top: 0.28rem;
+  user-select: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.noteforge-editor .ProseMirror ul[data-type='taskList'] li > label input[type='checkbox'] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border-radius: 3px;
+  border: 1.5px solid #6F6F6F;
+  background-color: transparent;
+  cursor: pointer;
+  position: relative;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.noteforge-editor .ProseMirror ul[data-type='taskList'] li > label input[type='checkbox']:hover {
+  border-color: var(--text-secondary);
+}
+
+.noteforge-editor .ProseMirror ul[data-type='taskList'] li > label input[type='checkbox']:checked {
+  background-color: #2383E2;
+  border-color: #2383E2;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2.3 6.2L4.8 8.7L9.7 3.4' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 11px 11px;
+}
+
+.noteforge-editor .ProseMirror ul[data-type='taskList'] li > div {
+  flex: 1 1 auto;
+}
+
+.noteforge-editor .ProseMirror ul[data-type='taskList'] li[data-checked='true'] > div > p {
+  text-decoration: line-through;
+  color: var(--text-secondary);
+}
+
+/* =========================================================
+   Collapsible Toggle Block Mechanics
+   ========================================================= */
+.noteforge-toggle-block .noteforge-toggle-summary {
+  font-weight: 500;
+  margin: 0;
+}
+
+.noteforge-toggle-block[data-level='1'] .noteforge-toggle-summary {
+  font-size: 1.75em;
+  line-height: 1.3;
+  font-weight: 700;
+}
+
+.noteforge-toggle-block[data-level='2'] .noteforge-toggle-summary {
+  font-size: 1.4em;
+  line-height: 1.35;
+  font-weight: 600;
+}
+
+.noteforge-toggle-block[data-level='3'] .noteforge-toggle-summary {
+  font-size: 1.18em;
+  line-height: 1.4;
+  font-weight: 600;
+}
+
+.noteforge-toggle-block .noteforge-toggle-summary ~ * {
+  margin-top: 0.4rem;
+  margin-left: 0.25rem;
+}
+
+.noteforge-toggle-block[data-open='false']:not([data-force-expand='true'])
+  .noteforge-toggle-summary
+  ~ * {
+  display: none !important;
+}
+
+/* =========================================================
+   Interactive Tables
+   ========================================================= */
+.noteforge-editor .ProseMirror .tableWrapper {
+  overflow-x: auto;
+  margin: 0.85rem 0;
+}
+
+.noteforge-editor .ProseMirror table {
+  border-collapse: collapse;
+  width: 100%;
+  table-layout: fixed;
+  border: 1px solid var(--border-subtle);
+  font-size: 0.92em;
+}
+
+.noteforge-editor .ProseMirror th,
+.noteforge-editor .ProseMirror td {
+  border: 1px solid var(--border-subtle);
+  padding: 0.48rem 0.68rem;
+  vertical-align: top;
+  position: relative;
+  min-width: 72px;
+}
+
+.noteforge-editor .ProseMirror th {
+  background-color: var(--table-header-bg);
+  font-weight: 600;
+}
+
+.noteforge-editor .ProseMirror td > p,
+.noteforge-editor .ProseMirror th > p {
+  margin: 0;
+}
+
+.noteforge-editor .ProseMirror .selectedCell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(35, 131, 226, 0.14);
+  pointer-events: none;
+}
+
+/* =========================================================
+   Lowlight / Highlight.js Syntax Palette
+   ========================================================= */
+.hljs-comment,
+.hljs-quote {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+html.dark .hljs-keyword,
+html.dark .hljs-selector-tag,
+html.dark .hljs-built_in,
+html.dark .hljs-type {
+  color: #B48EAD;
+}
+html.dark .hljs-string,
+html.dark .hljs-attr,
+html.dark .hljs-symbol {
+  color: #A3BE8C;
+}
+html.dark .hljs-number,
+html.dark .hljs-literal {
+  color: #D08770;
+}
+html.dark .hljs-title,
+html.dark .hljs-section,
+html.dark .hljs-function {
+  color: #81A1C1;
+}
+html.dark .hljs-meta,
+html.dark .hljs-preprocessor {
+  color: #88C0D0;
+}
+
+html:not(.dark) .hljs-keyword,
+html:not(.dark) .hljs-selector-tag,
+html:not(.dark) .hljs-built_in,
+html:not(.dark) .hljs-type,
+.noteforge-print-root .hljs-keyword,
+.noteforge-print-root .hljs-built_in,
+.noteforge-print-root .hljs-type {
+  color: #7C3AED;
+}
+html:not(.dark) .hljs-string,
+html:not(.dark) .hljs-attr,
+.noteforge-print-root .hljs-string,
+.noteforge-print-root .hljs-attr {
+  color: #2F7D4E;
+}
+html:not(.dark) .hljs-number,
+html:not(.dark) .hljs-literal,
+.noteforge-print-root .hljs-number,
+.noteforge-print-root .hljs-literal {
+  color: #B45309;
+}
+html:not(.dark) .hljs-title,
+html:not(.dark) .hljs-function,
+.noteforge-print-root .hljs-title,
+.noteforge-print-root .hljs-function {
+  color: #2383E2;
+}
+html:not(.dark) .hljs-meta,
+.noteforge-print-root .hljs-meta {
+  color: #0369A1;
+}
+
+/* =========================================================
+   Dedicated Light/Print Stylesheet
+   ========================================================= */
+.noteforge-print-root {
+  --bg-canvas: #FFFFFF !important;
+  --bg-sidebar: #F7F6F3 !important;
+  --bg-elevated: #FFFFFF !important;
+  --bg-hover: #EFEFED !important;
+  --border-subtle: #E9E9E7 !important;
+  --border-strong: #D0D7DE !important;
+  --text-primary: #373530 !important;
+  --text-secondary: #787774 !important;
+  --text-muted: #9B9A97 !important;
+  --accent-primary: #2383E2 !important;
+  --code-bg: #F7F6F3 !important;
+  --code-border: #E9E9E7 !important;
+  --table-header-bg: #F7F6F3 !important;
+
+  background-color: #FFFFFF !important;
+  color: #373530 !important;
+}
+
+.noteforge-print-root .ProseMirror {
+  color: #373530 !important;
+  min-height: auto !important;
+  font-size: 11pt !important;
+  line-height: 1.6 !important;
+}
+
+.noteforge-print-root .noteforge-code-surface {
+  background-color: #F7F6F3 !important;
+  border: 1px solid #E9E9E7 !important;
+  color: #373530 !important;
+}
+
+.noteforge-print-root table,
+.noteforge-print-root th,
+.noteforge-print-root td {
+  border-color: #E9E9E7 !important;
+  color: #373530 !important;
+}
+
+.noteforge-print-root th {
+  background-color: #F7F6F3 !important;
+}
+
+@media print {
+  html,
+  body {
+    background: #FFFFFF !important;
+    color: #373530 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .noteforge-toggle-summary {
+    break-after: avoid !important;
+    page-break-after: avoid !important;
+  }
+
+  .noteforge-avoid-break,
+  .noteforge-code-surface,
+  .noteforge-math-block,
+  .noteforge-callout-block,
+  .noteforge-image-figure,
+  .noteforge-file-chip,
+  table,
+  tr,
+  blockquote {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+}
