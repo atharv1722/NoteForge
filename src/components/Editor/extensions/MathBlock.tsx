@@ -139,8 +139,8 @@ const MathBlockView: React.FC<NodeViewProps> = ({
         }`}
       >
         <div
-          className={`overflow-x-auto text-center py-0.5 ${
-            !latex.trim() && !editing ? 'text-textMuted text-sm' : ''
+          className={`noteforge-math-scroll py-0.5 ${
+            !latex.trim() && !editing ? 'text-textMuted text-sm text-center' : ''
           }`}
           dangerouslySetInnerHTML={{ __html: renderedHtml }}
         />
@@ -209,7 +209,7 @@ const MathBlockView: React.FC<NodeViewProps> = ({
               className="w-full rounded-lg bg-canvas border border-borderSubtle px-3 py-2 font-mono text-xs text-textPrimary placeholder:text-textMuted focus:outline-none focus:border-accent resize-y"
             />
 
-            <div className="rounded-lg bg-canvas/70 border border-borderSubtle px-3 py-2 text-center overflow-x-auto">
+            <div className="noteforge-math-scroll rounded-lg bg-canvas/70 border border-borderSubtle px-3 py-2 text-center">
               <div dangerouslySetInnerHTML={{ __html: renderedHtml }} />
             </div>
 

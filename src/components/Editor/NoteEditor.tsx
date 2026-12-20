@@ -8,6 +8,7 @@ import { SlashMenu, type SlashCommandItem } from './SlashMenu';
 import { PageLinkMenu } from './PageLinkMenu';
 import { TableControls } from './TableControls';
 import { BlockHandle } from './BlockHandle';
+import { HeadingMinimap } from './HeadingMinimap';
 
 interface SlashState {
   open: boolean;
@@ -305,6 +306,7 @@ export const NoteEditor: React.FC<{
       {!isPrintMode && (
         <FloatingToolbar editor={editor} containerRef={containerRef} />
       )}
+      {!isPrintMode && <HeadingMinimap editor={editor} />}
 
       {!readOnly && !isPrintMode && (
         <>

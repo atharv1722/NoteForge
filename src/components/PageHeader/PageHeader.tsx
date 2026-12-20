@@ -140,8 +140,8 @@ export const PageHeader: React.FC<{
         <div
           ref={bannerRef}
           onMouseDown={handleBannerDrag}
-          className={`group/cover relative w-full overflow-hidden border-b border-borderSubtle select-none ${
-            isPrintMode ? 'h-36 rounded-t-xl mb-2' : 'h-44 sm:h-52'
+          className={`group/cover relative z-0 w-full overflow-hidden border-b border-borderSubtle select-none ${
+            isPrintMode ? 'h-36 mb-2' : 'h-48 sm:h-56'
           } ${repositioning ? 'cursor-ns-resize' : ''}`}
           style={
             cover.type === 'gradient' || cover.type === 'solid'
@@ -338,8 +338,8 @@ export const PageHeader: React.FC<{
           isPrintMode ? 'pt-3 pb-4' : hasCover ? 'pb-4' : 'pt-12 pb-4'
         }`}
       >
-        <div className="group/header relative">
-          {/* Page Icon when explicitly set */}
+        <div className="group/header relative z-10">
+          {/* Page Icon when explicitly set — overlaps bottom-left edge of cover cleanly */}
           {hasIcon && (
             <div className="relative inline-block">
               <button
@@ -352,7 +352,11 @@ export const PageHeader: React.FC<{
                 }}
                 title={isPrintMode || isLocked ? undefined : 'Change icon'}
                 className={`flex items-center justify-center rounded-xl transition ${
-                  hasCover && !isPrintMode ? '-mt-9 mb-2 bg-canvas p-1.5 shadow-sm' : 'mb-2 p-1'
+                  hasCover && !isPrintMode
+                    ? '-mt-11 mb-2.5 bg-canvas p-2 shadow-sm ring-1 ring-borderSubtle/40'
+                    : hasCover && isPrintMode
+                    ? '-mt-9 mb-2 bg-white p-1.5'
+                    : 'mb-2 p-1'
                 } ${
                   isPrintMode || isLocked
                     ? 'cursor-default'

@@ -205,17 +205,17 @@ pre,
   outline: none;
   min-height: 50vh;
   font-size: 16px;
-  line-height: 1.62;
+  line-height: 1.6;
   color: var(--text-primary);
 }
 
 .noteforge-small-text .noteforge-editor .ProseMirror {
   font-size: 14px;
-  line-height: 1.58;
+  line-height: 1.56;
 }
 
 .noteforge-editor .ProseMirror > * + * {
-  margin-top: 0.45rem;
+  margin-top: 0.42rem;
 }
 
 .noteforge-editor .ProseMirror p.is-empty::before {
@@ -229,28 +229,58 @@ pre,
 
 .noteforge-editor .ProseMirror h1 {
   font-size: 1.875em;
-  line-height: 1.3;
+  line-height: 1.28;
   font-weight: 700;
-  letter-spacing: -0.015em;
-  margin-top: 1.65rem;
-  margin-bottom: 0.35rem;
+  letter-spacing: -0.02em;
+  margin-top: 1.5rem;
+  margin-bottom: 0.25rem;
 }
 
 .noteforge-editor .ProseMirror h2 {
   font-size: 1.5em;
-  line-height: 1.33;
+  line-height: 1.32;
   font-weight: 600;
-  letter-spacing: -0.01em;
-  margin-top: 1.35rem;
-  margin-bottom: 0.25rem;
+  letter-spacing: -0.015em;
+  margin-top: 1.25rem;
+  margin-bottom: 0.2rem;
 }
 
 .noteforge-editor .ProseMirror h3 {
   font-size: 1.25em;
-  line-height: 1.38;
+  line-height: 1.36;
   font-weight: 600;
-  margin-top: 1.05rem;
-  margin-bottom: 0.2rem;
+  letter-spacing: -0.01em;
+  margin-top: 0.95rem;
+  margin-bottom: 0.15rem;
+}
+
+.noteforge-editor .ProseMirror h1 + *,
+.noteforge-editor .ProseMirror h2 + *,
+.noteforge-editor .ProseMirror h3 + * {
+  margin-top: 0.2rem;
+}
+
+/* Seamless scrollable KaTeX display math (prevents clipping on long chains) */
+.noteforge-math-block {
+  max-width: 100%;
+}
+
+.noteforge-math-block .noteforge-math-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  padding: 0.25rem 0.125rem 0.4rem;
+}
+
+.noteforge-math-block .katex-display {
+  margin: 0 !important;
+  text-align: center;
+  min-width: min-content;
+}
+
+.noteforge-math-block .katex-display > .katex {
+  white-space: nowrap;
 }
 
 .noteforge-editor .ProseMirror p code,
