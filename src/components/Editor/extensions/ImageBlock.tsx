@@ -180,18 +180,25 @@ const ImageBlockView: React.FC<NodeViewProps> = ({
                 : 'border-borderSubtle'
             }`}
           >
-            <img
-              src={resolvedSrc || src}
-              alt={alt || caption || 'Note diagram'}
-              onClick={() => {
-                if (!isPrintMode) {
-                  onOpenLightbox(resolvedSrc || src, caption || alt);
-                }
-              }}
-              className={`w-full h-auto block select-none ${
-                isPrintMode ? '' : 'cursor-zoom-in'
-              }`}
-            />
+            {resolvedSrc ? (
+              <img
+                src={resolvedSrc}
+                alt={alt || caption || 'Note diagram'}
+                onClick={() => {
+                  if (!isPrintMode) {
+                    onOpenLightbox(resolvedSrc, caption || alt);
+                  }
+                }}
+                className={`w-full h-auto block select-none ${
+                  isPrintMode ? '' : 'cursor-zoom-in'
+                }`}
+              />
+            ) : (
+              <div className="w-full h-24 flex items-center justify-center bg-elevated text-xs text-textMuted gap-2">
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>Loading image...</span>
+              </div>
+            )}
 
             {/* Hover Controls Overlay */}
             {!isPrintMode && editor.isEditable && (

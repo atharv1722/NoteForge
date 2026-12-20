@@ -12,7 +12,8 @@
     "build:client": "vite build",
     "build:server": "tsc -p tsconfig.server.json",
     "build": "npm run typecheck && npm run build:client && npm run build:server",
-    "start": "node dist-server/server/index.js"
+    "start": "node dist-server/server/index.js",
+    "verify": "tsx scripts/verify.ts"
   },
   "dependencies": {
     "@fontsource/inter": "^5.1.0",

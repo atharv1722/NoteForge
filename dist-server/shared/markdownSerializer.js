@@ -177,19 +177,19 @@ function serializeBlock(node, pageLookup, indent = '') {
             return `${hashes} ${serializeInline(node.content, pageLookup)}`;
         }
         case 'toggleBlock': {
-            const level = Number(node.attrs?.level ?? 0);
             const children = node.content ?? [];
             const summaryNode = children.find((c) => c.type === 'toggleSummary');
             const bodyNodes = children.filter((c) => c.type !== 'toggleSummary');
-            const summaryText = summaryNode ? serializeInline(summaryNode.content, pageLookup).trim() : 'Toggle';
-            const headerLine = level >= 1 && level <= 3
-                ? `${'#'.repeat(level)} ▼ ${summaryText}`
-                : `#### ▼ ${summaryText}`;
+            const summaryText = summaryNode
+                ? serializeInline(summaryNode.content, pageLookup).trim()
+                : 'Toggle';
             const bodyMd = bodyNodes
                 .map((child) => serializeBlock(child, pageLookup, indent))
                 .filter((s) => s.trim().length > 0)
                 .join('\n\n');
-            return bodyMd ? `${headerLine}\n\n${bodyMd}` : headerLine;
+            return bodyMd
+                ? `<details>\n<summary>${summaryText}</summary>\n\n${bodyMd}\n\n</details>`
+                : `<details>\n<summary>${summaryText}</summary>\n</details>`;
         }
         case 'codeBlock': {
             const lang = String(node.attrs?.language ?? 'plaintext').trim();
@@ -253,6 +253,41 @@ function serializeBlock(node, pageLookup, indent = '') {
         case 'horizontalRule': {
             return '---';
         }
+        case 'columnList': {
+            return (node.content ?? [])
+                .map((col) => (col.content ?? [])
+                .map((c) => serializeBlock(c, pageLookup, indent))
+                .filter(Boolean)
+                .join('\n\n'))
+                .filter(Boolean)
+                .join('\n\n');
+        }
+        case 'tabsBlock': {
+            return (node.content ?? [])
+                .map((panel) => {
+                const panelTitle = String(panel.attrs?.title ?? 'Section').trim();
+                const body = (panel.content ?? [])
+                    .map((c) => serializeBlock(c, pageLookup, indent))
+                    .filter(Boolean)
+                    .join('\n\n');
+                return body ? `### ${panelTitle}\n\n${body}` : `### ${panelTitle}`;
+            })
+                .join('\n\n');
+        }
+        case 'syncedBlock': {
+            return (node.content ?? [])
+                .map((c) => serializeBlock(c, pageLookup, indent))
+                .filter(Boolean)
+                .join('\n\n');
+        }
+        case 'tableOfContents': {
+            return '';
+        }
+        case 'embedBlock': {
+            const url = String(node.attrs?.url ?? '').trim();
+            const title = String(node.attrs?.title ?? '').trim() || url;
+            return url ? `[${title}](${url})` : '';
+        }
         default: {
             if (node.content) {
                 return node.content
@@ -264,15 +299,36 @@ function serializeBlock(node, pageLookup, indent = '') {
         }
     }
 }
-export function serializePageToMarkdown(page, treeNodes = []) {
+export function serializePageToMarkdown(page, treeNodes = [], options) {
     const pageLookup = new Map();
     for (const n of treeNodes) {
         pageLookup.set(n.id, n.title);
     }
+    const includeFrontmatter = options?.includeFrontmatter !== false;
+    const escapedTitle = (page.title || 'Untitled').replace(/"/g, '\\"');
+    const frontmatterLines = [
+        '---',
+        `title: "${escapedTitle}"`,
+    ];
+    if (page.icon && !page.icon.startsWith('eng:')) {
+        frontmatterLines.push(`icon: "${page.icon.replace(/"/g, '\\"')}"`);
+    }
+    if (page.updatedAt) {
+        frontmatterLines.push(`updated: "${page.updatedAt}"`);
+    }
+    frontmatterLines.push('---');
     const iconPrefix = page.icon && !page.icon.startsWith('eng:') ? `${page.icon} ` : '';
     const header = `# ${iconPrefix}${page.title || 'Untitled'}`;
     const blocks = (page.content?.content ?? [])
         .map((block) => serializeBlock(block, pageLookup))
         .filter((section) => section.trim().length > 0);
-    return `${header}\n\n${blocks.join('\n\n')}\n`;
+    let markdown = includeFrontmatter
+        ? `${frontmatterLines.join('\n')}\n\n${header}\n\n${blocks.join('\n\n')}\n`
+        : `${header}\n\n${blocks.join('\n\n')}\n`;
+    if (options?.assetUrlMap && options.assetUrlMap.size > 0) {
+        for (const [originalUrl, relPath] of options.assetUrlMap.entries()) {
+            markdown = markdown.split(originalUrl).join(relPath);
+        }
+    }
+    return markdown;
 }

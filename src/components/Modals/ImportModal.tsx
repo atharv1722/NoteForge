@@ -37,7 +37,10 @@ export const ImportModal: React.FC<{
     setSummary(null);
     setProgress(null);
     setDragging(false);
+  }, [open]);
 
+  useEffect(() => {
+    if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !busy) onClose();
     };

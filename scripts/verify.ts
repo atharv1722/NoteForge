@@ -1,0 +1,470 @@
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import os from 'node:os';
+import JSZip from 'jszip';
+import { chromium } from 'playwright-core';
+import { detectChromiumExecutable } from '../server/pdfExporter';
+import { serializePageToMarkdown } from '../shared/markdownSerializer';
+import {
+  csvToProseMirrorDoc,
+  markdownToPageDoc,
+  parseFrontmatter,
+  stripNotionUuid,
+} from '../src/importers/markdownToProseMirror';
+
+interface CheckResult {
+  name: string;
+  passed: boolean;
+  detail: string;
+}
+
+const results: CheckResult[] = [];
+
+function record(name: string, passed: boolean, detail = ''): void {
+  results.push({ name, passed, detail });
+  const badge = passed ? 'PASS' : 'FAIL';
+  console.log(`[${badge}] ${name}${detail ? ` — ${detail}` : ''}`);
+}
+
+const MIME_MAP: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+};
+
+function startStaticServer(distDir: string): Promise<{ server: http.Server; url: string }> {
+  return new Promise((resolve, reject) => {
+    const server = http.createServer((req, res) => {
+      const urlPath = (req.url || '/').split('?')[0];
+      // Explicitly return 404 on /api/* so the client boots into IndexedDB fallback mode
+      if (urlPath.startsWith('/api/')) {
+        res.writeHead(404, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'static verify mode' }));
+        return;
+      }
+
+      let filePath = path.join(distDir, urlPath === '/' ? 'index.html' : urlPath);
+      if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+        filePath = path.join(distDir, 'index.html');
+      }
+      const ext = path.extname(filePath).toLowerCase();
+      res.writeHead(200, { 'Content-Type': MIME_MAP[ext] ?? 'application/octet-stream' });
+      fs.createReadStream(filePath).pipe(res);
+    });
+
+    server.on('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const addr = server.address();
+      if (!addr || typeof addr === 'string') {
+        reject(new Error('Failed to bind ephemeral port'));
+        return;
+      }
+      resolve({ server, url: `http://127.0.0.1:${addr.port}` });
+    });
+  });
+}
+
+async function createMockNotionZip(): Promise<{ zipPath: string; buffer: Buffer }> {
+  const zip = new JSZip();
+  const parentFolder = 'Algorithms 1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d';
+  const parentMdPath = `${parentFolder}.md`;
+  const subMdPath = `${parentFolder}/Graphs 9f8e7d6c5b4a39281726354453627180.md`;
+  const svgPath = `${parentFolder}/diagram.svg`;
+
+  const svgContent = `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="80"><rect width="240" height="80" rx="8" fill="#2383E2"/><text x="120" y="45" fill="#fff" font-size="16" text-anchor="middle">NoteForge Asset</text></svg>`;
+
+  const parentMd = `---
+title: Algorithms
+icon: "📘"
+tags: cs, notes
+---
+
+# Algorithms 1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d
+
+Overview with inline math $O(n \\log n)$ and link to [Graphs](./Algorithms%201a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d/Graphs%209f8e7d6c5b4a39281726354453627180.md).
+
+$$
+\\sum_{k=1}^{n} k = \\frac{n(n+1)}{2}
+$$
+
+> 💡 Key insight callout
+
+- [x] Verify importer
+- [ ] Review complexity
+
+<details>
+<summary>Proof Sketch</summary>
+
+Inductive step holds for all $n \\ge 1$.
+
+</details>
+
+\`\`\`c
+#include <stdio.h>
+int main() {
+  printf("hello\\n");
+  return 0;
+}
+\`\`\`
+
+| Algorithm | Time |
+| :--- | ---: |
+| Merge Sort | $O(n \\log n)$ |
+
+![Sample Diagram](./Algorithms%201a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d/diagram.svg)
+`;
+
+  const subMd = `# Graphs 9f8e7d6c5b4a39281726354453627180
+
+BFS and DFS traversal notes.
+`;
+
+  const csvContent = `Course,Credits,Grade\nAlgorithms,4,A\nSignals,3,"A-"\n`;
+
+  zip.file(parentMdPath, parentMd);
+  zip.file(subMdPath, subMd);
+  zip.file(svgPath, svgContent);
+  zip.file('Grades 00112233445566778899aabbccddeeff.csv', csvContent);
+
+  const buffer = await zip.generateAsync({ type: 'nodebuffer' });
+  const zipPath = path.join(os.tmpdir(), `noteforge-verify-${Date.now()}.zip`);
+  fs.writeFileSync(zipPath, buffer);
+  return { zipPath, buffer };
+}
+
+async function runUnitChecks(): Promise<void> {
+  // 1. UUID Stripping
+  const stripped = stripNotionUuid('Lecture Notes 1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d.md');
+  record('UUID stripping on filenames', stripped === 'Lecture Notes', `got "${stripped}"`);
+
+  // 2. YAML Frontmatter & Markdown -> ProseMirror conversion
+  const sampleMd = `---
+title: Signal Processing
+icon: "📡"
+status: Published
+---
+
+# Signal Processing 1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d
+
+Inline math $x(t) = \\sin(t)$ here.
+
+$$
+X(\\omega) = \\int_{-\\infty}^{\\infty} x(t)e^{-j\\omega t}\\,dt
+$$
+
+<details>
+<summary>Derivation</summary>
+
+Step inside toggle.
+
+</details>
+
+\`\`\`python
+def fft(x):
+    return x
+\`\`\`
+
+- [x] Done item
+- [ ] Open item
+
+> ⚠️ Watch phase wrap
+
+| Filter | Order |
+| :--- | :---: |
+| Butterworth | 4 |
+`;
+
+  const fm = parseFrontmatter(sampleMd);
+  record(
+    'YAML frontmatter parsed cleanly',
+    fm.title === 'Signal Processing' &&
+      fm.icon === '📡' &&
+      !fm.body.includes('status: Published'),
+    `title="${fm.title}", icon="${fm.icon}"`
+  );
+
+  const parsed = markdownToPageDoc(sampleMd, 'Fallback');
+  const types = new Set((parsed.doc.content ?? []).map((n) => n.type));
+  const expectedTypes = [
+    'paragraph',
+    'mathBlock',
+    'toggleBlock',
+    'codeBlock',
+    'taskList',
+    'calloutBlock',
+    'table',
+  ];
+  const missingTypes = expectedTypes.filter((t) => !types.has(t));
+  record(
+    'Markdown -> TipTap blocks conversion',
+    missingTypes.length === 0,
+    missingTypes.length ? `missing: ${missingTypes.join(', ')}` : `types: ${Array.from(types).join(', ')}`
+  );
+
+  // 3. CSV -> TipTap Table
+  const csvDoc = csvToProseMirrorDoc('Name,Role\nAlice,Lead\nBob,"Dev, QA"\n');
+  const csvTable = csvDoc.content?.[0];
+  record(
+    'CSV -> TipTap table conversion',
+    csvTable?.type === 'table' && (csvTable.content?.length ?? 0) === 3,
+    `rows=${csvTable?.content?.length ?? 0}`
+  );
+
+  // 4. Markdown Export Integrity Round-trip
+  const exportedMd = serializePageToMarkdown({
+    id: 'page_verify',
+    title: parsed.title,
+    icon: parsed.icon,
+    cover: { type: 'none', value: '', focalY: 50 },
+    content: parsed.doc,
+    plainTextIndex: {
+      title: parsed.title,
+      headings: [],
+      codeBlocks: [],
+      mathFormulas: [],
+      bodyText: '',
+      fullText: '',
+    },
+    createdAt: '2026-12-20T00:00:00.000Z',
+    updatedAt: '2026-12-20T00:00:00.000Z',
+  });
+  const exportOk =
+    exportedMd.startsWith('---\ntitle: "Signal Processing"') &&
+    exportedMd.includes('<details>\n<summary>Derivation</summary>') &&
+    exportedMd.includes('```python') &&
+    exportedMd.includes('$$') &&
+    exportedMd.includes('$x(t) = \\sin(t)$') &&
+    !exportedMd.includes('"type":"doc"');
+  record(
+    'Markdown export round-trip integrity',
+    exportOk,
+    exportOk ? 'frontmatter, <details>, math & python fence intact' : 'output mismatch'
+  );
+
+  // 5. Print CSS Sanity
+  const cssPath = path.resolve('src/index.css');
+  const cssText = fs.readFileSync(cssPath, 'utf-8');
+  const printOk =
+    cssText.includes('@media print') &&
+    cssText.includes('@page') &&
+    cssText.includes("html[data-theme='dark']") &&
+    cssText.includes("html[data-theme='oled']") &&
+    cssText.includes('break-inside: avoid') &&
+    cssText.includes('break-after: avoid') &&
+    cssText.includes('.no-print');
+  record(
+    'NotebookLM Print CSS sanity',
+    printOk,
+    printOk ? '@page, light override, pagination rules present' : 'missing print rules'
+  );
+}
+
+async function runBrowserE2E(zipPath: string): Promise<void> {
+  const distDir = path.resolve('dist');
+  if (!fs.existsSync(path.join(distDir, 'index.html'))) {
+    record('Browser E2E (dist/ build exists)', false, 'Run npm run build first');
+    return;
+  }
+
+  const executablePath = detectChromiumExecutable();
+  if (!executablePath) {
+    record('Browser E2E (Chrome/Edge detected)', false, 'No system Chromium executable found');
+    return;
+  }
+
+  const { server, url } = await startStaticServer(distDir);
+  const browser = await chromium.launch({
+    executablePath,
+    headless: true,
+    args: ['--no-sandbox', '--disable-setuid-sandbox'],
+  });
+
+  const consoleErrors: string[] = [];
+  const pageErrors: string[] = [];
+
+  try {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await context.newPage();
+
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') {
+        const text = msg.text();
+        const locUrl = msg.location()?.url || '';
+        // Ignore expected static-mode 404 probe for /api/health
+        if (locUrl.includes('/api/health') || text.includes('/api/health')) {
+          return;
+        }
+        consoleErrors.push(`${text} (${locUrl})`);
+      }
+    });
+    page.on('pageerror', (err) => {
+      pageErrors.push(err.message);
+    });
+
+    await page.goto(url, { waitUntil: 'networkidle' });
+    await page.waitForSelector('.ProseMirror', { timeout: 10000 });
+
+    // 6. Test Notion .zip Import via UI (IndexedDB mode)
+    await page.getByRole('button', { name: 'Import', exact: true }).click();
+    const fileInput = page.locator('input[type="file"][accept*=".zip"]');
+    await fileInput.setInputFiles(zipPath);
+    try {
+      await page.getByText(/Import complete/i).waitFor({ timeout: 8000 });
+    } catch (err) {
+      const modalText = await page.locator('body').innerText();
+      console.error('IMPORT DEBUG body text:', modalText);
+      console.error('IMPORT DEBUG consoleErrors:', consoleErrors);
+      console.error('IMPORT DEBUG pageErrors:', pageErrors);
+      throw err;
+    }
+
+    const summaryText = await page.locator('body').innerText();
+    const importOk = summaryText.includes('3') && summaryText.includes('Pages');
+    record(
+      'E2E Notion .zip import via UI (IndexedDB)',
+      importOk,
+      importOk ? 'pages & assets imported via modal' : 'unexpected summary counts'
+    );
+
+    // Open imported parent page
+    await page.getByRole('button', { name: 'Open imported page' }).click();
+    await page.waitForTimeout(400);
+
+    // Verify UUID stripped in sidebar & sub-page nested
+    const sidebarText = await page.locator('aside').innerText();
+    const uuidFree = !/[0-9a-f]{32}/i.test(sidebarText);
+    const hasAlgorithms = sidebarText.includes('Algorithms');
+    record(
+      'E2E UUIDs stripped & tree populated',
+      uuidFree && hasAlgorithms,
+      `hasAlgorithms=${hasAlgorithms}, uuidFree=${uuidFree}`
+    );
+
+    // Verify toggle block & code block & blob image rendered
+    const editorCheck = await page.evaluate(() => {
+      const hasToggle = Boolean(document.querySelector('[data-toggle-block="true"]'));
+      const hasCode = Boolean(document.querySelector('.noteforge-code-surface code'));
+      const hasMath = Boolean(document.querySelector('.katex'));
+      const hasTable = Boolean(document.querySelector('.ProseMirror table'));
+      const img = document.querySelector('.noteforge-image-figure img') as HTMLImageElement | null;
+      const imgSrc = img?.getAttribute('src') || '';
+      return { hasToggle, hasCode, hasMath, hasTable, imgSrc };
+    });
+
+    record(
+      'E2E imported blocks & asset relinking',
+      editorCheck.hasToggle &&
+        editorCheck.hasCode &&
+        editorCheck.hasMath &&
+        editorCheck.hasTable &&
+        (editorCheck.imgSrc.startsWith('blob:') || editorCheck.imgSrc.startsWith('idb://')),
+      `toggle=${editorCheck.hasToggle} code=${editorCheck.hasCode} math=${editorCheck.hasMath} table=${editorCheck.hasTable} img=${editorCheck.imgSrc.slice(0, 12)}`
+    );
+
+    // 7. Print route check (?print=<pageId>)
+    const currentUrl = new URL(page.url());
+    const activePageId = currentUrl.searchParams.get('page');
+    if (activePageId) {
+      await page.goto(`${url}/?print=${encodeURIComponent(activePageId)}`, {
+        waitUntil: 'networkidle',
+      });
+      await page.waitForSelector('body[data-print-ready="true"]', { timeout: 10000 });
+      const printState = await page.evaluate(() => {
+        const theme = document.documentElement.getAttribute('data-theme');
+        const bg = window.getComputedStyle(document.body).backgroundColor;
+        const hasSidebar = Boolean(document.querySelector('aside'));
+        const hasHandle = Boolean(document.querySelector('[title*="Drag to move"]'));
+        return { theme, bg, hasSidebar, hasHandle };
+      });
+      record(
+        'E2E print route light theme & clean chrome',
+        printState.theme === 'light' && !printState.hasSidebar && !printState.hasHandle,
+        `theme=${printState.theme}, bg=${printState.bg}, sidebar=${printState.hasSidebar}`
+      );
+    } else {
+      record('E2E print route light theme & clean chrome', false, 'no active page ID in URL');
+    }
+
+    // 8. Part 1 & Part 2 Regression Sanity (Slash Menu + Progressive Ctrl+A)
+    await page.goto(url, { waitUntil: 'networkidle' });
+    await page.waitForSelector('.ProseMirror', { timeout: 10000 });
+    // Create a fresh blank page for clean typing test
+    await page.getByLabel('Create new top-level page').click();
+    await page.waitForTimeout(300);
+
+    const editorEl = page.locator('.ProseMirror').first();
+    await editorEl.click();
+    await page.keyboard.type('First block text');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('Second block text');
+    await page.keyboard.press('Control+a');
+    await page.waitForTimeout(100);
+    const firstSelection = await page.evaluate(() => window.getSelection()?.toString() || '');
+
+    await page.keyboard.press('Control+a');
+    await page.waitForTimeout(100);
+    const secondSelection = await page.evaluate(() => window.getSelection()?.toString() || '');
+
+    record(
+      'E2E progressive Ctrl+A (block -> document)',
+      firstSelection === 'Second block text' &&
+        secondSelection.includes('First block text') &&
+        secondSelection.includes('Second block text'),
+      `1st="${firstSelection}", 2ndLen=${secondSelection.length}`
+    );
+
+    // Slash menu sanity
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('/');
+    await page.waitForTimeout(150);
+    const slashVisible = await page.getByText('Table of Contents').isVisible().catch(() => false);
+    record('E2E slash menu opens cleanly', slashVisible, slashVisible ? 'menu visible' : 'not visible');
+
+    // Zero runtime errors
+    record(
+      'E2E zero console/page errors',
+      consoleErrors.length === 0 && pageErrors.length === 0,
+      consoleErrors.length || pageErrors.length
+        ? `console=${consoleErrors.length}, page=${pageErrors.length}\n  ${[...consoleErrors, ...pageErrors].join('\n  ')}`
+        : 'clean'
+    );
+  } finally {
+    await browser.close();
+    server.close();
+  }
+}
+
+async function main(): Promise<void> {
+  console.log('\nNoteForge Automated Verification Suite\n' + '='.repeat(40));
+  const { zipPath } = await createMockNotionZip();
+  try {
+    await runUnitChecks();
+    await runBrowserE2E(zipPath);
+  } finally {
+    if (fs.existsSync(zipPath)) {
+      fs.unlinkSync(zipPath);
+    }
+  }
+
+  const passed = results.filter((r) => r.passed).length;
+  const failed = results.length - passed;
+  console.log('\n' + '='.repeat(40));
+  console.log(`Summary: ${passed}/${results.length} passed, ${failed} failed`);
+  if (failed > 0) {
+    process.exit(1);
+  }
+}
+
+void main().catch((err) => {
+  console.error('Verification suite crashed:', err);
+  process.exit(1);
+});
