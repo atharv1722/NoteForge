@@ -262,6 +262,14 @@ export const BlockHandle: React.FC<{
     const startY = e.clientY;
     const originBlock = hoveredBlock;
     let movedEnough = false;
+    let activeColumnEl: HTMLElement | null = null;
+
+    const clearColumnHighlight = () => {
+      if (activeColumnEl) {
+        activeColumnEl.classList.remove('noteforge-col-drop-active');
+        activeColumnEl = null;
+      }
+    };
 
     const onMouseMove = (ev: MouseEvent) => {
       if (Math.abs(ev.clientY - startY) > 5) {
@@ -271,6 +279,26 @@ export const BlockHandle: React.FC<{
 
       setDraggingBlock(originBlock);
       closeMenu();
+
+      // Check if cursor is hovering over a columnItem drop zone (not inside the block being dragged)
+      const hitEl = document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null;
+      const colEl = hitEl?.closest<HTMLElement>('[data-column-item="true"]') ?? null;
+      const sourceDom = editor.view.nodeDOM(originBlock.pos);
+      if (
+        colEl &&
+        !(sourceDom instanceof HTMLElement && sourceDom.contains(colEl))
+      ) {
+        if (activeColumnEl !== colEl) {
+          clearColumnHighlight();
+          activeColumnEl = colEl;
+          activeColumnEl.classList.add('noteforge-col-drop-active');
+        }
+        dropTargetIndexRef.current = null;
+        setDropLineTop(null);
+        return;
+      }
+
+      clearColumnHighlight();
 
       const containerRect = containerRef.current.getBoundingClientRect();
       const relY = ev.clientY - containerRect.top;
@@ -296,6 +324,9 @@ export const BlockHandle: React.FC<{
     const onMouseUp = () => {
       document.removeEventListener('mousemove', onMouseMove);
       document.removeEventListener('mouseup', onMouseUp);
+
+      const dropCol = activeColumnEl;
+      clearColumnHighlight();
 
       if (!movedEnough) {
         if (menuOpen) {
@@ -323,6 +354,60 @@ export const BlockHandle: React.FC<{
       setDraggingBlock(null);
       setDropLineTop(null);
       dropTargetIndexRef.current = null;
+
+      // Handle drop into a columnItem
+      if (dropCol) {
+        const { state, view } = editor;
+        const blocks = computeTopLevelBlocks();
+        const sourceMeta = blocks[originBlock.index];
+        if (!sourceMeta) return;
+        const movingNode = state.doc.nodeAt(sourceMeta.pos);
+        if (!movingNode || movingNode.type.name === 'columnList') return;
+
+        try {
+          const colPos = view.posAtDOM(dropCol, 0);
+          const $col = state.doc.resolve(colPos);
+          let colDepth = -1;
+          for (let d = $col.depth; d > 0; d--) {
+            if ($col.node(d).type.name === 'columnItem') {
+              colDepth = d;
+              break;
+            }
+          }
+          if (colDepth !== -1) {
+            const colNode = $col.node(colDepth);
+            const colInsertPos = $col.end(colDepth);
+            const isSingleEmptyP =
+              colNode.childCount === 1 &&
+              colNode.firstChild?.type.name === 'paragraph' &&
+              colNode.firstChild.content.size === 0;
+
+            const tr = state.tr;
+            if (colInsertPos > sourceMeta.pos) {
+              if (isSingleEmptyP) {
+                tr.replaceWith($col.start(colDepth), colInsertPos, movingNode);
+              } else {
+                tr.insert(colInsertPos, movingNode);
+              }
+              tr.delete(sourceMeta.pos, sourceMeta.pos + movingNode.nodeSize);
+            } else {
+              tr.delete(sourceMeta.pos, sourceMeta.pos + movingNode.nodeSize);
+              const mappedStart = tr.mapping.map($col.start(colDepth));
+              const mappedEnd = tr.mapping.map(colInsertPos);
+              if (isSingleEmptyP) {
+                tr.replaceWith(mappedStart, mappedEnd, movingNode);
+              } else {
+                tr.insert(mappedEnd, movingNode);
+              }
+            }
+            view.dispatch(tr);
+            return;
+          }
+        } catch {
+          // Fallback if DOM mapping failed
+        }
+        return;
+      }
 
       if (
         targetIndex === null ||

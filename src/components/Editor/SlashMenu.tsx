@@ -1,10 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/react';
 import {
   CheckSquare,
   ChevronRightSquare,
   Code2,
+  Columns,
   FileUp,
+  FolderKanban,
   FunctionSquare,
   Heading1,
   Heading2,
@@ -14,29 +17,48 @@ import {
   Link2,
   List,
   ListOrdered,
+  ListTree,
   Minus,
   Quote,
+  RefreshCw,
   Sigma,
   Table as TableIcon,
   Type,
 } from 'lucide-react';
+import { createColumnsContent } from './extensions/ColumnsBlock';
+import { createTabsContent } from './extensions/TabsBlock';
+import { createSyncedBlockContent } from './extensions/SyncedBlock';
+
+export type SlashCategory =
+  | 'Basic'
+  | 'Layout & Organization'
+  | 'STEM & Code'
+  | 'Media & Files';
 
 export interface SlashCommandItem {
   id: string;
   title: string;
   description: string;
-  category: 'Basic' | 'STEM & Code' | 'Media & Files';
+  category: SlashCategory;
   keywords: string[];
   shortcut?: string;
   icon: React.FC<{ className?: string }>;
   execute: (editor: Editor, triggerPageLink?: () => void) => void;
 }
 
+const CATEGORY_ORDER: SlashCategory[] = [
+  'Basic',
+  'Layout & Organization',
+  'STEM & Code',
+  'Media & Files',
+];
+
 export const SLASH_COMMANDS: SlashCommandItem[] = [
+  // ================= BASIC =================
   {
     id: 'text',
     title: 'Text',
-    description: 'Plain lecture prose paragraph',
+    description: 'Start writing with plain text',
     category: 'Basic',
     keywords: ['p', 'paragraph', 'text'],
     icon: Type,
@@ -47,7 +69,7 @@ export const SLASH_COMMANDS: SlashCommandItem[] = [
   {
     id: 'h1',
     title: 'Heading 1',
-    description: 'Top-level unit or chapter heading',
+    description: 'Big section heading',
     category: 'Basic',
     keywords: ['h1', 'heading', 'title', '#'],
     shortcut: '#',
@@ -59,7 +81,7 @@ export const SLASH_COMMANDS: SlashCommandItem[] = [
   {
     id: 'h2',
     title: 'Heading 2',
-    description: 'Major topic section heading',
+    description: 'Medium section heading',
     category: 'Basic',
     keywords: ['h2', 'subheading', 'section', '##'],
     shortcut: '##',
@@ -71,7 +93,7 @@ export const SLASH_COMMANDS: SlashCommandItem[] = [
   {
     id: 'h3',
     title: 'Heading 3',
-    description: 'Subsection or theorem heading',
+    description: 'Small section heading',
     category: 'Basic',
     keywords: ['h3', 'subsection', '###'],
     shortcut: '###',
@@ -83,7 +105,7 @@ export const SLASH_COMMANDS: SlashCommandItem[] = [
   {
     id: 'toggle',
     title: 'Toggle List',
-    description: 'Collapsible ▼ section for nested proofs & notes',
+    description: 'Toggles can hide and show content inside',
     category: 'Basic',
     keywords: ['toggle', 'collapse', 'dropdown', 'accordion', '>>'],
     shortcut: '>>',
@@ -95,10 +117,26 @@ export const SLASH_COMMANDS: SlashCommandItem[] = [
         .insertContent({
           type: 'toggleBlock',
           attrs: { open: true, level: 0 },
-          content: [
-            { type: 'toggleSummary' },
-            { type: 'paragraph' },
-          ],
+          content: [{ type: 'toggleSummary' }, { type: 'paragraph' }],
+        })
+        .run();
+    },
+  },
+  {
+    id: 'toggle-h1',
+    title: 'Toggle Heading 1',
+    description: 'Hide content inside a large heading',
+    category: 'Basic',
+    keywords: ['toggle heading 1', 'th1', 'collapsible h1'],
+    icon: ChevronRightSquare,
+    execute: (editor) => {
+      editor
+        .chain()
+        .focus()
+        .insertContent({
+          type: 'toggleBlock',
+          attrs: { open: true, level: 1 },
+          content: [{ type: 'toggleSummary' }, { type: 'paragraph' }],
         })
         .run();
     },
@@ -106,9 +144,9 @@ export const SLASH_COMMANDS: SlashCommandItem[] = [
   {
     id: 'toggle-h2',
     title: 'Toggle Heading 2',
-    description: 'Large collapsible ▼ section heading',
+    description: 'Hide content inside a medium heading',
     category: 'Basic',
-    keywords: ['toggle heading', 'th2', 'collapsible heading'],
+    keywords: ['toggle heading 2', 'th2', 'collapsible h2'],
     icon: ChevronRightSquare,
     execute: (editor) => {
       editor
@@ -117,10 +155,26 @@ export const SLASH_COMMANDS: SlashCommandItem[] = [
         .insertContent({
           type: 'toggleBlock',
           attrs: { open: true, level: 2 },
-          content: [
-            { type: 'toggleSummary' },
-            { type: 'paragraph' },
-          ],
+          content: [{ type: 'toggleSummary' }, { type: 'paragraph' }],
+        })
+        .run();
+    },
+  },
+  {
+    id: 'toggle-h3',
+    title: 'Toggle Heading 3',
+    description: 'Hide content inside a small heading',
+    category: 'Basic',
+    keywords: ['toggle heading 3', 'th3', 'collapsible h3'],
+    icon: ChevronRightSquare,
+    execute: (editor) => {
+      editor
+        .chain()
+        .focus()
+        .insertContent({
+          type: 'toggleBlock',
+          attrs: { open: true, level: 3 },
+          content: [{ type: 'toggleSummary' }, { type: 'paragraph' }],
         })
         .run();
     },
@@ -128,7 +182,7 @@ export const SLASH_COMMANDS: SlashCommandItem[] = [
   {
     id: 'bullet',
     title: 'Bulleted List',
-    description: 'Multi-level unordered bullet list',
+    description: 'Create a simple bulleted list',
     category: 'Basic',
     keywords: ['ul', 'bullet', 'list', '-'],
     shortcut: '-',
@@ -140,7 +194,7 @@ export const SLASH_COMMANDS: SlashCommandItem[] = [
   {
     id: 'numbered',
     title: 'Numbered List',
-    description: 'Ordered derivation or step sequence',
+    description: 'Create a list with numbering',
     category: 'Basic',
     keywords: ['ol', 'numbered', 'ordered', '1.'],
     shortcut: '1.',
@@ -152,7 +206,7 @@ export const SLASH_COMMANDS: SlashCommandItem[] = [
   {
     id: 'todo',
     title: 'To-Do List',
-    description: 'Interactive study or lab checklist',
+    description: 'Track tasks with a to-do list',
     category: 'Basic',
     keywords: ['todo', 'task', 'checkbox', 'check', '[]'],
     shortcut: '[]',
@@ -162,28 +216,9 @@ export const SLASH_COMMANDS: SlashCommandItem[] = [
     },
   },
   {
-    id: 'callout',
-    title: 'Callout Box',
-    description: 'Highlighted definition, theorem, or exam tip box',
-    category: 'Basic',
-    keywords: ['callout', 'tip', 'note', 'alert', 'box', 'warning'],
-    icon: Lightbulb,
-    execute: (editor) => {
-      editor
-        .chain()
-        .focus()
-        .insertContent({
-          type: 'calloutBlock',
-          attrs: { icon: '💡', variant: 'info' },
-          content: [{ type: 'paragraph' }],
-        })
-        .run();
-    },
-  },
-  {
     id: 'quote',
-    title: 'Blockquote',
-    description: 'Academic quotation or theorem statement',
+    title: 'Quote',
+    description: 'Capture a quote or theorem statement',
     category: 'Basic',
     keywords: ['quote', 'blockquote', '>'],
     shortcut: '>',
@@ -193,9 +228,28 @@ export const SLASH_COMMANDS: SlashCommandItem[] = [
     },
   },
   {
+    id: 'callout',
+    title: 'Callout',
+    description: 'Make writing stand out with an icon & color tint',
+    category: 'Basic',
+    keywords: ['callout', 'tip', 'note', 'alert', 'box', 'warning'],
+    icon: Lightbulb,
+    execute: (editor) => {
+      editor
+        .chain()
+        .focus()
+        .insertContent({
+          type: 'calloutBlock',
+          attrs: { icon: '💡', showIcon: true, variant: 'gray' },
+          content: [{ type: 'paragraph' }],
+        })
+        .run();
+    },
+  },
+  {
     id: 'divider',
     title: 'Divider',
-    description: 'Visual horizontal section rule',
+    description: 'Visually divide blocks',
     category: 'Basic',
     keywords: ['hr', 'divider', 'line', '---'],
     shortcut: '---',
@@ -205,11 +259,99 @@ export const SLASH_COMMANDS: SlashCommandItem[] = [
     },
   },
   {
-    id: 'code-c',
-    title: 'Code Block (C / C++ / Python / ...)',
+    id: 'page-link',
+    title: 'Link to Page',
+    description: 'Link to another page in your workspace',
+    category: 'Basic',
+    keywords: ['link', 'page', 'mention', 'internal', '[['],
+    shortcut: '[[',
+    icon: Link2,
+    execute: (_editor, triggerPageLink) => {
+      triggerPageLink?.();
+    },
+  },
+
+  // ================= LAYOUT & ORGANIZATION =================
+  {
+    id: '2col',
+    title: '2 Columns',
+    description: 'Create 2 resizable columns of blocks',
+    category: 'Layout & Organization',
+    keywords: ['2col', 'columns', 'two columns', 'layout', 'split'],
+    shortcut: '/2col',
+    icon: Columns,
+    execute: (editor) => {
+      editor.chain().focus().insertContent(createColumnsContent(2)).run();
+    },
+  },
+  {
+    id: '3col',
+    title: '3 Columns',
+    description: 'Create 3 resizable columns of blocks',
+    category: 'Layout & Organization',
+    keywords: ['3col', 'columns', 'three columns', 'layout'],
+    shortcut: '/3col',
+    icon: Columns,
+    execute: (editor) => {
+      editor.chain().focus().insertContent(createColumnsContent(3)).run();
+    },
+  },
+  {
+    id: '4col',
+    title: '4 Columns',
+    description: 'Create 4 resizable columns of blocks',
+    category: 'Layout & Organization',
+    keywords: ['4col', 'columns', 'four columns', 'layout'],
+    shortcut: '/4col',
+    icon: Columns,
+    execute: (editor) => {
+      editor.chain().focus().insertContent(createColumnsContent(4)).run();
+    },
+  },
+  {
+    id: 'tabs',
+    title: 'Tabs',
+    description: 'Organize sections into horizontal in-page tabs',
+    category: 'Layout & Organization',
+    keywords: ['tabs', 'tab', 'sections', 'panels', 'switch'],
+    shortcut: '/tabs',
+    icon: FolderKanban,
+    execute: (editor) => {
+      editor.chain().focus().insertContent(createTabsContent()).run();
+    },
+  },
+  {
+    id: 'toc',
+    title: 'Table of Contents',
+    description: 'Show an auto-updating outline of page headings',
+    category: 'Layout & Organization',
+    keywords: ['toc', 'table of contents', 'outline', 'headings', 'index'],
+    shortcut: '/toc',
+    icon: ListTree,
+    execute: (editor) => {
+      editor.chain().focus().insertContent({ type: 'tableOfContents' }).run();
+    },
+  },
+  {
+    id: 'sync',
+    title: 'Synced Block',
+    description: 'Sync content across multiple instances live',
+    category: 'Layout & Organization',
+    keywords: ['sync', 'synced', 'mirror', 'reusable', 'shared'],
+    shortcut: '/sync',
+    icon: RefreshCw,
+    execute: (editor) => {
+      editor.chain().focus().insertContent(createSyncedBlockContent()).run();
+    },
+  },
+
+  // ================= STEM & CODE =================
+  {
+    id: 'code',
+    title: 'Code Block',
     description: 'Syntax-highlighted code with line numbers & Copy',
     category: 'STEM & Code',
-    keywords: ['code', 'c', 'cpp', 'python', 'js', 'ts', 'bash', 'sql', '```'],
+    keywords: ['code', 'c', 'cpp', 'python', 'js', 'ts', 'html', 'css', 'bash', 'sql', 'json', 'yaml', '```'],
     shortcut: '```',
     icon: Code2,
     execute: (editor) => {
@@ -218,7 +360,7 @@ export const SLASH_COMMANDS: SlashCommandItem[] = [
         .focus()
         .insertContent({
           type: 'codeBlock',
-          attrs: { language: 'c', showLineNumbers: true },
+          attrs: { language: 'typescript', showLineNumbers: true },
         })
         .run();
     },
@@ -226,7 +368,7 @@ export const SLASH_COMMANDS: SlashCommandItem[] = [
   {
     id: 'code-matlab',
     title: 'MATLAB Code Block',
-    description: 'Pre-configured MATLAB M-file syntax block',
+    description: 'Pre-configured MATLAB syntax block',
     category: 'STEM & Code',
     keywords: ['matlab', 'matrix', 'mfile', 'octave', 'plot'],
     icon: Code2,
@@ -243,8 +385,8 @@ export const SLASH_COMMANDS: SlashCommandItem[] = [
   },
   {
     id: 'math-block',
-    title: 'Display Math Block (KaTeX)',
-    description: 'Centered LaTeX equation block with live preview drawer',
+    title: 'Block Equation (KaTeX)',
+    description: 'Borderless display LaTeX equation',
     category: 'STEM & Code',
     keywords: ['math', 'latex', 'katex', 'equation', 'formula', '$$'],
     shortcut: '$$',
@@ -262,10 +404,10 @@ export const SLASH_COMMANDS: SlashCommandItem[] = [
   },
   {
     id: 'inline-math',
-    title: 'Inline Math Formula',
-    description: 'Inline KaTeX formula inside prose ($formula$)',
+    title: 'Inline Equation',
+    description: 'Inline KaTeX math inside prose ($x$)',
     category: 'STEM & Code',
-    keywords: ['inline math', 'sigma', 'complexity', 'big o', '$'],
+    keywords: ['inline math', 'sigma', 'formula', '$'],
     shortcut: '$x$',
     icon: Sigma,
     execute: (editor) => {
@@ -274,15 +416,15 @@ export const SLASH_COMMANDS: SlashCommandItem[] = [
         .focus()
         .insertContent({
           type: 'inlineMath',
-          attrs: { latex: 'O(n^2)', autoEdit: true },
+          attrs: { latex: 'x^2', autoEdit: true },
         })
         .run();
     },
   },
   {
     id: 'table',
-    title: 'Interactive Table',
-    description: '3×3 grid supporting header row, column alignment & KaTeX',
+    title: 'Table',
+    description: '3×3 table with header row, column resize & KaTeX',
     category: 'STEM & Code',
     keywords: ['table', 'grid', 'matrix', 'comparison', 'rows'],
     icon: TableIcon,
@@ -294,10 +436,12 @@ export const SLASH_COMMANDS: SlashCommandItem[] = [
         .run();
     },
   },
+
+  // ================= MEDIA & FILES =================
   {
     id: 'image',
-    title: 'Image / Diagram',
-    description: 'Upload or paste (Ctrl+V) local PNG, JPG, or SVG diagram',
+    title: 'Image',
+    description: 'Upload or paste (Ctrl+V) PNG, JPG, WebP, or SVG',
     category: 'Media & Files',
     keywords: ['image', 'picture', 'diagram', 'svg', 'photo', 'upload'],
     icon: ImagePlus,
@@ -315,7 +459,7 @@ export const SLASH_COMMANDS: SlashCommandItem[] = [
   {
     id: 'file',
     title: 'File / PDF Attachment',
-    description: 'Attach local PDF or reference file to ./workspace_data/assets/',
+    description: 'Attach a local PDF or reference file',
     category: 'Media & Files',
     keywords: ['file', 'pdf', 'attachment', 'chip', 'upload', 'handout'],
     icon: FileUp,
@@ -330,24 +474,13 @@ export const SLASH_COMMANDS: SlashCommandItem[] = [
         .run();
     },
   },
-  {
-    id: 'page-link',
-    title: 'Link to Page',
-    description: 'Insert internal [[ link to another notebook page',
-    category: 'Media & Files',
-    keywords: ['link', 'page', 'mention', 'internal', '[['],
-    shortcut: '[[',
-    icon: Link2,
-    execute: (_editor, triggerPageLink) => {
-      triggerPageLink?.();
-    },
-  },
 ];
 
 function fuzzyMatch(item: SlashCommandItem, query: string): number {
   if (!query) return 1;
   const q = query.toLowerCase();
   const title = item.title.toLowerCase();
+  if (item.id === q) return 110;
   if (title.startsWith(q)) return 100;
   if (item.id.startsWith(q)) return 95;
   if (item.keywords.some((k) => k.startsWith(q))) return 90;
@@ -373,14 +506,31 @@ export const SlashMenu: React.FC<{
   const menuRef = useRef<HTMLDivElement>(null);
 
   const filtered = useMemo(() => {
-    return SLASH_COMMANDS.map((cmd) => ({
+    const scored = SLASH_COMMANDS.map((cmd) => ({
       cmd,
       score: fuzzyMatch(cmd, query),
-    }))
-      .filter((entry) => entry.score > 0)
-      .sort((a, b) => b.score - a.score)
-      .map((entry) => entry.cmd);
+    })).filter((entry) => entry.score > 0);
+
+    if (!query.trim()) {
+      return scored.map((e) => e.cmd);
+    }
+    return scored.sort((a, b) => b.score - a.score).map((e) => e.cmd);
   }, [query]);
+
+  const grouped = useMemo(() => {
+    if (query.trim()) {
+      return [{ category: 'Matches' as const, items: filtered }];
+    }
+    return CATEGORY_ORDER.map((cat) => ({
+      category: cat,
+      items: filtered.filter((item) => item.category === cat),
+    })).filter((g) => g.items.length > 0);
+  }, [filtered, query]);
+
+  const flatOrdered = useMemo(
+    () => grouped.flatMap((g) => g.items),
+    [grouped]
+  );
 
   useEffect(() => {
     setSelectedIndex(0);
@@ -392,21 +542,21 @@ export const SlashMenu: React.FC<{
         e.preventDefault();
         e.stopPropagation();
         setSelectedIndex((prev) =>
-          filtered.length > 0 ? (prev + 1) % filtered.length : 0
+          flatOrdered.length > 0 ? (prev + 1) % flatOrdered.length : 0
         );
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
         e.stopPropagation();
         setSelectedIndex((prev) =>
-          filtered.length > 0
-            ? (prev - 1 + filtered.length) % filtered.length
+          flatOrdered.length > 0
+            ? (prev - 1 + flatOrdered.length) % flatOrdered.length
             : 0
         );
       } else if (e.key === 'Enter') {
-        if (filtered[selectedIndex]) {
+        if (flatOrdered[selectedIndex]) {
           e.preventDefault();
           e.stopPropagation();
-          onSelect(filtered[selectedIndex]);
+          onSelect(flatOrdered[selectedIndex]);
         }
       } else if (e.key === 'Escape') {
         e.preventDefault();
@@ -416,7 +566,7 @@ export const SlashMenu: React.FC<{
 
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [filtered, selectedIndex, onSelect, onClose]);
+  }, [flatOrdered, selectedIndex, onSelect, onClose]);
 
   useEffect(() => {
     const activeEl = menuRef.current?.querySelector(
@@ -435,67 +585,83 @@ export const SlashMenu: React.FC<{
     return () => document.removeEventListener('mousedown', onClickOutside);
   }, [onClose]);
 
-  const clampedLeft = Math.min(coords.left, window.innerWidth - 340);
-  const clampedTop = Math.min(coords.top + 6, window.innerHeight - 360);
+  const menuHeight = 360;
+  const openUpward =
+    window.innerHeight - coords.top < menuHeight && coords.top > menuHeight;
+  const clampedLeft = Math.max(12, Math.min(coords.left, window.innerWidth - 340));
+  const clampedTop = openUpward
+    ? Math.max(12, coords.top - menuHeight - 24)
+    : Math.max(12, Math.min(coords.top + 6, window.innerHeight - menuHeight));
 
-  return (
+  let runningIdx = 0;
+
+  return createPortal(
     <div
       ref={menuRef}
-      style={{ top: Math.max(12, clampedTop), left: Math.max(12, clampedLeft) }}
-      className="no-print fixed z-50 w-80 max-h-80 overflow-y-auto rounded-xl bg-elevated border border-borderStrong shadow-2xl p-1.5"
+      style={{ top: clampedTop, left: clampedLeft, zIndex: 9999 }}
+      className="no-print fixed w-80 max-h-[360px] overflow-y-auto rounded-xl notion-popover p-1.5"
     >
-      <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-textMuted flex items-center justify-between">
-        <span>Blocks {query ? `— "${query}"` : ''}</span>
-        <span>↑↓ Enter</span>
-      </div>
-
-      {filtered.length === 0 ? (
+      {flatOrdered.length === 0 ? (
         <div className="px-3 py-6 text-center text-xs text-textMuted">
           No matching block commands
         </div>
       ) : (
-        filtered.map((item, idx) => {
-          const IconComp = item.icon;
-          const isSelected = idx === selectedIndex;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              data-slash-idx={idx}
-              onMouseEnter={() => setSelectedIndex(idx)}
-              onClick={() => onSelect(item)}
-              className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left transition ${
-                isSelected
-                  ? 'bg-accent/15 text-textPrimary'
-                  : 'text-textPrimary hover:bg-hover'
-              }`}
-            >
-              <div
-                className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 ${
-                  isSelected
-                    ? 'border-accent/40 bg-accent/20 text-accent'
-                    : 'border-borderSubtle bg-canvas/70 text-textSecondary'
-                }`}
-              >
-                <IconComp className="w-4 h-4" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="text-xs font-medium truncate flex items-center justify-between gap-2">
-                  <span>{item.title}</span>
-                  {item.shortcut && (
-                    <span className="font-mono text-[10px] text-textMuted px-1.5 py-0.5 rounded bg-canvas/80 border border-borderSubtle">
-                      {item.shortcut}
-                    </span>
-                  )}
-                </div>
-                <div className="text-[11px] text-textMuted truncate">
-                  {item.description}
-                </div>
-              </div>
-            </button>
-          );
-        })
+        grouped.map((group, gIdx) => (
+          <div key={group.category} className={gIdx > 0 ? 'mt-2 pt-1.5 border-t border-borderSubtle' : ''}>
+            <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-textMuted flex items-center justify-between">
+              <span>
+                {group.category}
+                {gIdx === 0 && query ? ` — "${query}"` : ''}
+              </span>
+              {gIdx === 0 && <span>↑↓ Enter</span>}
+            </div>
+
+            {group.items.map((item) => {
+              const idx = runningIdx++;
+              const IconComp = item.icon;
+              const isSelected = idx === selectedIndex;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  data-slash-idx={idx}
+                  onMouseEnter={() => setSelectedIndex(idx)}
+                  onClick={() => onSelect(item)}
+                  className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-left transition ${
+                    isSelected
+                      ? 'bg-hover text-textPrimary'
+                      : 'text-textPrimary hover:bg-hover/70'
+                  }`}
+                >
+                  <div
+                    className={`w-7 h-7 rounded-md border flex items-center justify-center shrink-0 ${
+                      isSelected
+                        ? 'border-accent/50 bg-accent/15 text-accent'
+                        : 'border-borderSubtle bg-canvas/70 text-textSecondary'
+                    }`}
+                  >
+                    <IconComp className="w-3.5 h-3.5" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-xs font-medium truncate flex items-center justify-between gap-2">
+                      <span>{item.title}</span>
+                      {item.shortcut && (
+                        <span className="font-mono text-[10px] text-textMuted px-1 py-0.5 rounded bg-canvas/80 border border-borderSubtle">
+                          {item.shortcut}
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11px] text-textMuted truncate">
+                      {item.description}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        ))
       )}
-    </div>
+    </div>,
+    document.body
   );
 };

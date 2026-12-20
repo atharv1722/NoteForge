@@ -18,6 +18,10 @@ import { FileChip } from './extensions/FileChip';
 import { CalloutBlock } from './extensions/CalloutBlock';
 import { PageLinkNode } from './extensions/PageLinkNode';
 import { BlockColor } from './extensions/BlockColor';
+import { ColumnItem, ColumnList } from './extensions/ColumnsBlock';
+import { TabPanel, TabsBlock } from './extensions/TabsBlock';
+import { TableOfContentsBlock } from './extensions/TableOfContentsBlock';
+import { SyncedBlock } from './extensions/SyncedBlock';
 import {
   CustomTable,
   CustomTableCell,
@@ -69,6 +73,12 @@ export function createNoteForgeExtensions(options?: {
     CustomTableRow,
     CustomTableHeader,
     CustomTableCell,
+    ColumnItem,
+    ColumnList,
+    TabPanel,
+    TabsBlock,
+    TableOfContentsBlock,
+    SyncedBlock,
     BlockColor,
     TypographyAndInputRules,
   ];
