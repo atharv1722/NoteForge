@@ -22,7 +22,7 @@
 
 ## Milestones (Part 2)
 - [x] **Milestone 1 — Fix Part 1 Editor Quirks & Theme Alignment** — Anchored InlineMath portal popover & FloatingToolbar BubbleMenu to editor container, replaced hard-coded text/highlight/callout colors with Notion 10-color CSS variable tokens (`InlineMath.tsx`, `FloatingToolbar.tsx`, `CalloutBlock.tsx`, `NoteEditor.tsx`), and updated `ARCHITECTURE.md`.
-- [ ] **Milestone 2 — Block Controls, Drag Handles & Selection Toolbar**
+- [x] **Milestone 2 — Block Controls, Drag Handles & Selection Toolbar** — Added `BlockColor.ts` global Notion 10-color block attributes, `blockTransforms.ts` shared Turn-into engine, portal-rendered `⋮⋮` menu in `BlockHandle.tsx` (Delete, Duplicate, Turn into, Text/Background Color), and Turn-into dropdown in `FloatingToolbar.tsx`.
 - [ ] **Milestone 3 — Complete Slash (`/`) Menu & Core Notion Blocks**
 - [ ] **Milestone 4 — Code Blocks, KaTeX Math, Tables & Media**
 - [ ] **Verification — Typecheck, Production Build & Clean Commit**

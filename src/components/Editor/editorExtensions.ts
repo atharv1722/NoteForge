@@ -17,6 +17,7 @@ import { ImageBlock } from './extensions/ImageBlock';
 import { FileChip } from './extensions/FileChip';
 import { CalloutBlock } from './extensions/CalloutBlock';
 import { PageLinkNode } from './extensions/PageLinkNode';
+import { BlockColor } from './extensions/BlockColor';
 import {
   CustomTable,
   CustomTableCell,
@@ -68,6 +69,7 @@ export function createNoteForgeExtensions(options?: {
     CustomTableRow,
     CustomTableHeader,
     CustomTableCell,
+    BlockColor,
     TypographyAndInputRules,
   ];
 

@@ -3,6 +3,7 @@ import { BubbleMenu, type Editor } from '@tiptap/react';
 import {
   Bold,
   Check,
+  ChevronDown,
   Code,
   Highlighter,
   Italic,
@@ -14,13 +15,18 @@ import {
   Underline as UnderlineIcon,
 } from 'lucide-react';
 import { NOTION_COLOR_TOKENS } from '../../theme/themeEngine';
+import {
+  getActiveTurnIntoLabel,
+  TURN_INTO_OPTIONS,
+  turnBlockInto,
+} from './blockTransforms';
 
 export const FloatingToolbar: React.FC<{
   editor: Editor;
   containerRef?: React.RefObject<HTMLDivElement | null>;
 }> = ({ editor, containerRef }) => {
   const [activeSubmenu, setActiveSubmenu] = useState<
-    'none' | 'color' | 'highlight' | 'link'
+    'none' | 'turnInto' | 'color' | 'highlight' | 'link'
   >('none');
   const [linkDraft, setLinkDraft] = useState('');
 
@@ -107,6 +113,25 @@ export const FloatingToolbar: React.FC<{
       }}
       className="no-print relative flex items-center gap-0.5 px-1.5 py-1 rounded-lg notion-popover text-textPrimary"
     >
+      {/* Turn into dropdown */}
+      <button
+        type="button"
+        title="Turn into"
+        onClick={() =>
+          setActiveSubmenu((prev) => (prev === 'turnInto' ? 'none' : 'turnInto'))
+        }
+        className={`px-2 py-1 rounded-md text-xs font-medium inline-flex items-center gap-1 transition ${
+          activeSubmenu === 'turnInto'
+            ? 'bg-hover text-textPrimary'
+            : 'text-textSecondary hover:bg-hover hover:text-textPrimary'
+        }`}
+      >
+        <span className="max-w-[82px] truncate">{getActiveTurnIntoLabel(editor)}</span>
+        <ChevronDown className="w-3 h-3 opacity-70" />
+      </button>
+
+      <span className="w-px h-4 bg-borderSubtle mx-0.5" />
+
       <button
         type="button"
         title="Bold (Ctrl+B)"
@@ -233,6 +258,30 @@ export const FloatingToolbar: React.FC<{
       </button>
 
       {/* Popover Submenus */}
+      {activeSubmenu === 'turnInto' && (
+        <div className="absolute left-0 top-full mt-2 z-50 w-44 max-h-64 overflow-y-auto rounded-lg notion-popover p-1 text-xs">
+          <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-textMuted">
+            Turn into
+          </div>
+          {TURN_INTO_OPTIONS.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => {
+                turnBlockInto(editor, opt.id);
+                setActiveSubmenu('none');
+              }}
+              className="w-full flex items-center justify-between px-2 py-1.5 rounded-md text-left text-textPrimary hover:bg-hover transition"
+            >
+              <span>{opt.label}</span>
+              <span className="text-[10px] text-textMuted font-mono">
+                {opt.shortLabel}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+
       {activeSubmenu === 'color' && (
         <div className="absolute left-1/2 -translate-x-1/2 top-full mt-2 z-50 p-2 rounded-lg notion-popover flex items-center gap-1.5">
           {NOTION_COLOR_TOKENS.map((c) => (
