@@ -68,6 +68,7 @@ export const WorkspaceApp: React.FC = () => {
 
   const mainScrollRef = useRef<HTMLDivElement>(null);
   const editorFocusRef = useRef<{ focusStart: () => void } | null>(null);
+  const preloadedPageRef = useRef<PageDocument | null>(null);
   const closedTabsStackRef = useRef<OpenTabState[]>([]);
   const tabsRef = useRef<OpenTabState[]>(tabs);
   const activeTabIdRef = useRef<string | null>(activeTabId);
@@ -214,7 +215,14 @@ export const WorkspaceApp: React.FC = () => {
       }
 
       try {
-        const doc = await storage.getPage(activeTarget);
+        const preloaded =
+          preloadedPageRef.current?.id === activeTarget
+            ? preloadedPageRef.current
+            : null;
+        if (preloaded) {
+          preloadedPageRef.current = null;
+        }
+        const doc = preloaded ?? (await storage.getPage(activeTarget));
         if (cancelled) return;
         setActivePage(doc);
         document.title = doc.title?.trim() || 'Untitled';
@@ -632,37 +640,45 @@ export const WorkspaceApp: React.FC = () => {
     }
   };
 
+  const prefsVersionRef = useRef<number>(0);
+
   const handleUpdatePagePrefs = async (
     pageId: string,
     patch: Partial<PagePreferences>
   ) => {
+    const reqVersion = ++prefsVersionRef.current;
+    let mergedSnapshot: PagePreferences | null = null;
+
     setActivePage((prev) => {
       if (!prev || prev.id !== pageId) return prev;
       const merged: PagePreferences = {
         ...(prev.prefs ?? DEFAULT_PAGE_PREFERENCES),
         ...patch,
       };
+      mergedSnapshot = merged;
       return { ...prev, prefs: merged };
     });
     setTreeNodes((prev) =>
-      prev.map((n) =>
-        n.id === pageId
-          ? {
-              ...n,
-              prefs: {
-                ...(n.prefs ?? DEFAULT_PAGE_PREFERENCES),
-                ...patch,
-              },
-            }
-          : n
-      )
+      prev.map((n) => {
+        if (n.id !== pageId) return n;
+        const merged: PagePreferences = {
+          ...(n.prefs ?? DEFAULT_PAGE_PREFERENCES),
+          ...(mergedSnapshot ?? patch),
+        };
+        mergedSnapshot = merged;
+        return { ...n, prefs: merged };
+      })
     );
     try {
-      const { page, tree } = await storage.updatePage(pageId, { prefs: patch });
-      setTreeNodes(tree.nodes);
-      setActivePage((prev) =>
-        prev && prev.id === pageId ? { ...prev, prefs: page.prefs } : prev
-      );
+      const { page, tree } = await storage.updatePage(pageId, {
+        prefs: mergedSnapshot ?? patch,
+      });
+      if (prefsVersionRef.current === reqVersion) {
+        setTreeNodes(tree.nodes);
+        setActivePage((prev) =>
+          prev && prev.id === pageId ? { ...prev, prefs: page.prefs } : prev
+        );
+      }
     } catch (err) {
       console.error('Failed to update page preferences:', err);
     }
@@ -710,6 +726,7 @@ export const WorkspaceApp: React.FC = () => {
         icon: '',
         cover: { type: 'none', value: '', focalY: 50 },
       });
+      preloadedPageRef.current = page;
       setTreeNodes(tree.nodes);
       setActivePage(page);
       if (openInNew) {

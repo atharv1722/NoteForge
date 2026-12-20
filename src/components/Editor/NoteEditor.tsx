@@ -302,9 +302,10 @@ export const NoteEditor: React.FC<{
         </div>
       )}
 
+      {!isPrintMode && <FloatingToolbar editor={editor} />}
+
       {!readOnly && !isPrintMode && (
         <>
-          <FloatingToolbar editor={editor} />
           <TableControls editor={editor} />
           <BlockHandle
             editor={editor}

@@ -199,6 +199,13 @@ export class IndexedDbAdapter implements StorageAdapter {
   readonly mode = 'indexeddb' as const;
   private dbPromise: Promise<IDBPDatabase<NoteForgeIdbSchema>> | null = null;
   private objectUrlCache = new Map<string, string>();
+  private writeQueue: Promise<unknown> = Promise.resolve();
+
+  private enqueueWrite<T>(fn: () => Promise<T>): Promise<T> {
+    const next = this.writeQueue.catch(() => undefined).then(() => fn());
+    this.writeQueue = next;
+    return next;
+  }
 
   private getDb(): Promise<IDBPDatabase<NoteForgeIdbSchema>> {
     if (!this.dbPromise) {
@@ -453,11 +460,12 @@ export class IndexedDbAdapter implements StorageAdapter {
     pageId: string,
     patch: UpdatePagePatch
   ): Promise<{ page: PageDocument; tree: WorkspaceTree }> {
-    const db = await this.getDb();
-    const [existing, tree] = await Promise.all([
-      this.getPage(pageId),
-      this.getTree(),
-    ]);
+    return this.enqueueWrite(async () => {
+      const db = await this.getDb();
+      const [existing, tree] = await Promise.all([
+        this.getPage(pageId),
+        this.getTree(),
+      ]);
 
     const isTouchOnly =
       patch.lastOpenedAt !== undefined &&
@@ -530,6 +538,7 @@ export class IndexedDbAdapter implements StorageAdapter {
     await tx.done;
 
     return { page: updatedPage, tree: nextTree };
+    });
   }
 
   async duplicatePage(

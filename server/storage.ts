@@ -340,28 +340,29 @@ export async function updatePage(
   }
 ): Promise<{ page: PageDocument; tree: WorkspaceTree }> {
   assertValidPageId(pageId);
-  const existing = await getPage(pageId);
-  if (!existing) {
-    throw new Error(`Page ${pageId} not found`);
-  }
-
-  const isTouchOnly =
-    patch.lastOpenedAt !== undefined &&
-    patch.title === undefined &&
-    patch.icon === undefined &&
-    patch.cover === undefined &&
-    patch.content === undefined &&
-    patch.isFavorite === undefined &&
-    patch.prefs === undefined;
-
-  const now = isTouchOnly ? existing.updatedAt : new Date().toISOString();
-  const nextTitle = patch.title !== undefined ? patch.title : existing.title;
-  const nextIcon = patch.icon !== undefined ? patch.icon : existing.icon;
-  const nextCover = patch.cover !== undefined ? patch.cover : existing.cover;
-  const nextContent =
-    patch.content !== undefined ? patch.content : existing.content;
 
   return mutateTree(async (tree) => {
+    const existing = await getPage(pageId);
+    if (!existing) {
+      throw new Error(`Page ${pageId} not found`);
+    }
+
+    const isTouchOnly =
+      patch.lastOpenedAt !== undefined &&
+      patch.title === undefined &&
+      patch.icon === undefined &&
+      patch.cover === undefined &&
+      patch.content === undefined &&
+      patch.isFavorite === undefined &&
+      patch.prefs === undefined;
+
+    const now = isTouchOnly ? existing.updatedAt : new Date().toISOString();
+    const nextTitle = patch.title !== undefined ? patch.title : existing.title;
+    const nextIcon = patch.icon !== undefined ? patch.icon : existing.icon;
+    const nextCover = patch.cover !== undefined ? patch.cover : existing.cover;
+    const nextContent =
+      patch.content !== undefined ? patch.content : existing.content;
+
     const currentNode = tree.nodes.find((n) => n.id === pageId);
     const basePrefs = existing.prefs ?? currentNode?.prefs ?? DEFAULT_PAGE_PREFERENCES;
     const nextPrefs: PagePreferences = patch.prefs

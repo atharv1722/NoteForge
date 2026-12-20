@@ -94,6 +94,7 @@ export const FloatingToolbar: React.FC<{ editor: Editor }> = ({ editor }) => {
         onHidden: () => setActiveSubmenu('none'),
       }}
       shouldShow={({ editor: ed, state }) => {
+        if (!ed.isEditable) return false;
         const { selection } = state;
         if (selection.empty) return false;
         if (ed.isActive('codeBlock')) return false;
