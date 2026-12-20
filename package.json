@@ -16,6 +16,7 @@
     "verify": "tsx scripts/verify.ts"
   },
   "dependencies": {
+    "@emoji-mart/data": "^1.2.1",
     "@fontsource/inter": "^5.1.0",
     "@fontsource/jetbrains-mono": "^5.1.0",
     "@tiptap/core": "2.27.3",
