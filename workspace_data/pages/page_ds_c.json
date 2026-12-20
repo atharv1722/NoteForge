@@ -1,0 +1,1467 @@
+{
+  "id": "page_ds_c",
+  "title": "Data Structures in C",
+  "icon": "eng:binary",
+  "cover": {
+    "type": "gradient",
+    "value": "cyber-blueprint",
+    "focalY": 50
+  },
+  "content": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "calloutBlock",
+        "attrs": {
+          "icon": "📘",
+          "variant": "info"
+        },
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "CS-201 Lecture Summary: ",
+                "marks": [
+                  {
+                    "type": "bold"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": "Low-level memory layout, pointer-linked dynamic structures, LIFO stack frames, and graph adjacency matrices in ISO C99. Companion sorting notes: "
+              },
+              {
+                "type": "pageLink",
+                "attrs": {
+                  "pageId": "page_ds_sorting",
+                  "fallbackTitle": "Sorting & Asymptotic Complexity Cheat Sheet"
+                }
+              },
+              {
+                "type": "text",
+                "text": "."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "heading",
+        "attrs": {
+          "level": 2
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "1. Linear Memory Models & Pointer Structures"
+          }
+        ]
+      },
+      {
+        "type": "toggleBlock",
+        "attrs": {
+          "open": true,
+          "level": 0
+        },
+        "content": [
+          {
+            "type": "toggleSummary",
+            "content": [
+              {
+                "type": "text",
+                "text": "Arrays & Contiguous Row-Major Memory Addressing",
+                "marks": [
+                  {
+                    "type": "bold"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " — "
+              },
+              {
+                "type": "inlineMath",
+                "attrs": {
+                  "latex": "O(1)"
+                }
+              },
+              {
+                "type": "text",
+                "text": " Random Access"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "For a 1D array with element width "
+              },
+              {
+                "type": "inlineMath",
+                "attrs": {
+                  "latex": "w = \\text{sizeof}(T)"
+                }
+              },
+              {
+                "type": "text",
+                "text": " bytes and lower bound index "
+              },
+              {
+                "type": "inlineMath",
+                "attrs": {
+                  "latex": "lower"
+                }
+              },
+              {
+                "type": "text",
+                "text": ", the physical virtual address of element "
+              },
+              {
+                "type": "text",
+                "text": "a[k]",
+                "marks": [
+                  {
+                    "type": "code"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " is computed directly in "
+              },
+              {
+                "type": "inlineMath",
+                "attrs": {
+                  "latex": "O(1)"
+                }
+              },
+              {
+                "type": "text",
+                "text": " arithmetic: "
+              },
+              {
+                "type": "inlineMath",
+                "attrs": {
+                  "latex": "loc(a[k]) = Base(a) + w(k - lower)"
+                }
+              },
+              {
+                "type": "text",
+                "text": "."
+              }
+            ]
+          },
+          {
+            "type": "mathBlock",
+            "attrs": {
+              "latex": "\\text{Row-Major } loc(A[i][j]) = Base(A) + w \\cdot \\big((i - r_0) \\cdot N_{\\text{cols}} + (j - c_0)\\big)"
+            }
+          },
+          {
+            "type": "bulletList",
+            "content": [
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Spatial Cache Locality: ",
+                        "marks": [
+                          {
+                            "type": "bold"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "text",
+                        "text": "Sequential traversal streams cache lines efficiently, yielding amortized "
+                      },
+                      {
+                        "type": "inlineMath",
+                        "attrs": {
+                          "latex": "\\Theta(n)"
+                        }
+                      },
+                      {
+                        "type": "text",
+                        "text": " scan throughput."
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Insertion / Deletion Penalty: ",
+                        "marks": [
+                          {
+                            "type": "bold"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "text",
+                        "text": "Shifting "
+                      },
+                      {
+                        "type": "inlineMath",
+                        "attrs": {
+                          "latex": "n - k"
+                        }
+                      },
+                      {
+                        "type": "text",
+                        "text": " trailing elements requires "
+                      },
+                      {
+                        "type": "inlineMath",
+                        "attrs": {
+                          "latex": "O(n)"
+                        }
+                      },
+                      {
+                        "type": "text",
+                        "text": " worst-case memory moves, motivating dynamic linked lists."
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "toggleBlock",
+        "attrs": {
+          "open": false,
+          "level": 0
+        },
+        "content": [
+          {
+            "type": "toggleSummary",
+            "content": [
+              {
+                "type": "text",
+                "text": "Singly Linked List — Heap Allocation & Pointer Invariants",
+                "marks": [
+                  {
+                    "type": "bold"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " (Click ▶ to expand or export PDF to auto-expand)"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Unlike contiguous arrays, each heap-allocated "
+              },
+              {
+                "type": "text",
+                "text": "struct Node",
+                "marks": [
+                  {
+                    "type": "code"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " stores an explicit pointer to its successor. Head insertion executes in "
+              },
+              {
+                "type": "inlineMath",
+                "attrs": {
+                  "latex": "O(1)"
+                }
+              },
+              {
+                "type": "text",
+                "text": " time without reallocation, while value lookup requires "
+              },
+              {
+                "type": "inlineMath",
+                "attrs": {
+                  "latex": "O(n)"
+                }
+              },
+              {
+                "type": "text",
+                "text": " pointer chasing."
+              }
+            ]
+          },
+          {
+            "type": "codeBlock",
+            "attrs": {
+              "language": "c",
+              "showLineNumbers": true
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "#include <stdio.h>\n#include <stdlib.h>\n\ntypedef struct Node {\n    int data;\n    struct Node *next;\n} Node;\n\nNode* pushFront(Node *head, int value) {\n    Node *fresh = (Node *)malloc(sizeof(Node));\n    if (!fresh) return head;\n    fresh->data = value;\n    fresh->next = head;\n    return fresh;\n}\n\nvoid freeList(Node *head) {\n    while (head != NULL) {\n        Node *tmp = head;\n        head = head->next;\n        free(tmp);\n    }\n}"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "heading",
+        "attrs": {
+          "level": 2
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "2. Stack ADT & LIFO Traversal in C"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "A bounded or linked "
+          },
+          {
+            "type": "text",
+            "text": "Stack",
+            "marks": [
+              {
+                "type": "bold"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": " enforces Last-In, First-Out (LIFO) discipline where "
+          },
+          {
+            "type": "text",
+            "text": "push()",
+            "marks": [
+              {
+                "type": "code"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": ", "
+          },
+          {
+            "type": "text",
+            "text": "pop()",
+            "marks": [
+              {
+                "type": "code"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": ", and "
+          },
+          {
+            "type": "text",
+            "text": "peek()",
+            "marks": [
+              {
+                "type": "code"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": " all execute in strict "
+          },
+          {
+            "type": "inlineMath",
+            "attrs": {
+              "latex": "O(1)"
+            }
+          },
+          {
+            "type": "text",
+            "text": " time:"
+          }
+        ]
+      },
+      {
+        "type": "codeBlock",
+        "attrs": {
+          "language": "c",
+          "showLineNumbers": true
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "#include <stdio.h>\n#include <stdbool.h>\n\n#define MAX_CAPACITY 64\n\ntypedef struct {\n    int items[MAX_CAPACITY];\n    int top;\n} Stack;\n\nvoid initStack(Stack *s) { s->top = -1; }\nbool isEmpty(const Stack *s) { return s->top == -1; }\nbool isFull(const Stack *s)  { return s->top == MAX_CAPACITY - 1; }\n\nbool push(Stack *s, int val) {\n    if (isFull(s)) return false;\n    s->items[++(s->top)] = val;\n    return true;\n}\n\nint pop(Stack *s, int *err) {\n    if (isEmpty(s)) { *err = 1; return -1; }\n    *err = 0;\n    return s->items[(s->top)--];\n}\n\nvoid traverseStack(const Stack *s) {\n    printf(\"TOP -> \");\n    for (int i = s->top; i >= 0; --i) {\n        printf(\"[%d] \", s->items[i]);\n    }\n    printf(\"-> BOTTOM\\n\");\n}"
+          }
+        ]
+      },
+      {
+        "type": "heading",
+        "attrs": {
+          "level": 2
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "3. Weighted Directed Graphs & Adjacency Matrix"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "For a dense graph "
+          },
+          {
+            "type": "inlineMath",
+            "attrs": {
+              "latex": "G = (V, E)"
+            }
+          },
+          {
+            "type": "text",
+            "text": " where "
+          },
+          {
+            "type": "inlineMath",
+            "attrs": {
+              "latex": "|E| \\approx |V|^2"
+            }
+          },
+          {
+            "type": "text",
+            "text": ", an "
+          },
+          {
+            "type": "text",
+            "text": "Adjacency Matrix",
+            "marks": [
+              {
+                "type": "bold"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": " "
+          },
+          {
+            "type": "inlineMath",
+            "attrs": {
+              "latex": "A \\in (\\mathbb{R} \\cup \\{\\infty\\})^{|V| \\times |V|}"
+            }
+          },
+          {
+            "type": "text",
+            "text": " tests edge existence in "
+          },
+          {
+            "type": "inlineMath",
+            "attrs": {
+              "latex": "O(1)"
+            }
+          },
+          {
+            "type": "text",
+            "text": " time at "
+          },
+          {
+            "type": "inlineMath",
+            "attrs": {
+              "latex": "\\Theta(|V|^2)"
+            }
+          },
+          {
+            "type": "text",
+            "text": " space cost, whereas full matrix BFS/DFS traversal takes "
+          },
+          {
+            "type": "inlineMath",
+            "attrs": {
+              "latex": "O(|V|^2)"
+            }
+          },
+          {
+            "type": "text",
+            "text": " (or "
+          },
+          {
+            "type": "inlineMath",
+            "attrs": {
+              "latex": "O(n^2)"
+            }
+          },
+          {
+            "type": "text",
+            "text": " for "
+          },
+          {
+            "type": "inlineMath",
+            "attrs": {
+              "latex": "n = |V|"
+            }
+          },
+          {
+            "type": "text",
+            "text": " vertices):"
+          }
+        ]
+      },
+      {
+        "type": "imageBlock",
+        "attrs": {
+          "src": "/assets/1765360001000-weighted-directed-graph.svg",
+          "alt": "Weighted Directed Graph V0 to V4",
+          "caption": "Figure 1.1: 5-Vertex weighted directed graph G=(V,E) showing shortest-path relaxation distances from source V0 to sink V4.",
+          "width": 88,
+          "align": "center"
+        }
+      },
+      {
+        "type": "table",
+        "content": [
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableHeader",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "center"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "From \\ To",
+                        "marks": [
+                          {
+                            "type": "bold"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableHeader",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "center"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "inlineMath",
+                        "attrs": {
+                          "latex": "V_0"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableHeader",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "center"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "inlineMath",
+                        "attrs": {
+                          "latex": "V_1"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableHeader",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "center"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "inlineMath",
+                        "attrs": {
+                          "latex": "V_2"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableHeader",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "center"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "inlineMath",
+                        "attrs": {
+                          "latex": "V_3"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableHeader",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "center"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "inlineMath",
+                        "attrs": {
+                          "latex": "V_4"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "center"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "V0",
+                        "marks": [
+                          {
+                            "type": "bold"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "center"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "0"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "center"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "4",
+                        "marks": [
+                          {
+                            "type": "bold"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "center"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "2",
+                        "marks": [
+                          {
+                            "type": "bold"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "center"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "inlineMath",
+                        "attrs": {
+                          "latex": "\\infty"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "center"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "inlineMath",
+                        "attrs": {
+                          "latex": "\\infty"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "center"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "V1",
+                        "marks": [
+                          {
+                            "type": "bold"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "center"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "inlineMath",
+                        "attrs": {
+                          "latex": "\\infty"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "center"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "0"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "center"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "inlineMath",
+                        "attrs": {
+                          "latex": "\\infty"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "center"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "5",
+                        "marks": [
+                          {
+                            "type": "bold"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "center"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "inlineMath",
+                        "attrs": {
+                          "latex": "\\infty"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "center"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "V2",
+                        "marks": [
+                          {
+                            "type": "bold"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "center"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "inlineMath",
+                        "attrs": {
+                          "latex": "\\infty"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "center"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "1",
+                        "marks": [
+                          {
+                            "type": "bold"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "center"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "0"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "center"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "8",
+                        "marks": [
+                          {
+                            "type": "bold"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "center"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "10",
+                        "marks": [
+                          {
+                            "type": "bold"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "center"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "V3",
+                        "marks": [
+                          {
+                            "type": "bold"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "center"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "inlineMath",
+                        "attrs": {
+                          "latex": "\\infty"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "center"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "inlineMath",
+                        "attrs": {
+                          "latex": "\\infty"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "center"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "inlineMath",
+                        "attrs": {
+                          "latex": "\\infty"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "center"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "0"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "center"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "3",
+                        "marks": [
+                          {
+                            "type": "bold"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "center"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "V4",
+                        "marks": [
+                          {
+                            "type": "bold"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "center"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "inlineMath",
+                        "attrs": {
+                          "latex": "\\infty"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "center"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "inlineMath",
+                        "attrs": {
+                          "latex": "\\infty"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "center"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "inlineMath",
+                        "attrs": {
+                          "latex": "\\infty"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "center"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "inlineMath",
+                        "attrs": {
+                          "latex": "\\infty"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "center"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "0"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "plainTextIndex": {
+    "title": "Data Structures in C",
+    "headings": [
+      "1. Linear Memory Models & Pointer Structures",
+      "Arrays & Contiguous Row-Major Memory Addressing —  O(1)  Random Access",
+      "Singly Linked List — Heap Allocation & Pointer Invariants (Click ▶ to expand or export PDF to auto-expand)",
+      "2. Stack ADT & LIFO Traversal in C",
+      "3. Weighted Directed Graphs & Adjacency Matrix"
+    ],
+    "codeBlocks": [
+      "#include <stdio.h>\n#include <stdlib.h>\n\ntypedef struct Node {\n    int data;\n    struct Node *next;\n} Node;\n\nNode* pushFront(Node *head, int value) {\n    Node *fresh = (Node *)malloc(sizeof(Node));\n    if (!fresh) return head;\n    fresh->data = value;\n    fresh->next = head;\n    return fresh;\n}\n\nvoid freeList(Node *head) {\n    while (head != NULL) {\n        Node *tmp = head;\n        head = head->next;\n        free(tmp);\n    }\n}",
+      "#include <stdio.h>\n#include <stdbool.h>\n\n#define MAX_CAPACITY 64\n\ntypedef struct {\n    int items[MAX_CAPACITY];\n    int top;\n} Stack;\n\nvoid initStack(Stack *s) { s->top = -1; }\nbool isEmpty(const Stack *s) { return s->top == -1; }\nbool isFull(const Stack *s)  { return s->top == MAX_CAPACITY - 1; }\n\nbool push(Stack *s, int val) {\n    if (isFull(s)) return false;\n    s->items[++(s->top)] = val;\n    return true;\n}\n\nint pop(Stack *s, int *err) {\n    if (isEmpty(s)) { *err = 1; return -1; }\n    *err = 0;\n    return s->items[(s->top)--];\n}\n\nvoid traverseStack(const Stack *s) {\n    printf(\"TOP -> \");\n    for (int i = s->top; i >= 0; --i) {\n        printf(\"[%d] \", s->items[i]);\n    }\n    printf(\"-> BOTTOM\\n\");\n}"
+    ],
+    "mathFormulas": [
+      "O(1)",
+      "w = \\text{sizeof}(T)",
+      "lower",
+      "O(1)",
+      "loc(a[k]) = Base(a) + w(k - lower)",
+      "\\text{Row-Major } loc(A[i][j]) = Base(A) + w \\cdot \\big((i - r_0) \\cdot N_{\\text{cols}} + (j - c_0)\\big)",
+      "\\Theta(n)",
+      "n - k",
+      "O(n)",
+      "O(1)",
+      "O(n)",
+      "O(1)",
+      "G = (V, E)",
+      "|E| \\approx |V|^2",
+      "A \\in (\\mathbb{R} \\cup \\{\\infty\\})^{|V| \\times |V|}",
+      "O(1)",
+      "\\Theta(|V|^2)",
+      "O(|V|^2)",
+      "O(n^2)",
+      "n = |V|",
+      "V_0",
+      "V_1",
+      "V_2",
+      "V_3",
+      "V_4",
+      "\\infty",
+      "\\infty",
+      "\\infty",
+      "\\infty",
+      "\\infty",
+      "\\infty",
+      "\\infty",
+      "\\infty",
+      "\\infty",
+      "\\infty",
+      "\\infty",
+      "\\infty",
+      "\\infty"
+    ],
+    "bodyText": "CS-201 Lecture Summary: Low-level memory layout, pointer-linked dynamic structures, LIFO stack frames, and graph adjacency matrices in ISO C99. Companion sorting notes: Sorting & Asymptotic Complexity Cheat Sheet.\nFor a 1D array with element width  w = \\text{sizeof}(T)  bytes and lower bound index  lower , the physical virtual address of element a[k] is computed directly in  O(1)  arithmetic:  loc(a[k]) = Base(a) + w(k - lower) .\nSpatial Cache Locality: Sequential traversal streams cache lines efficiently, yielding amortized  \\Theta(n)  scan throughput.\nInsertion / Deletion Penalty: Shifting  n - k  trailing elements requires  O(n)  worst-case memory moves, motivating dynamic linked lists.\nUnlike contiguous arrays, each heap-allocated struct Node stores an explicit pointer to its successor. Head insertion executes in  O(1)  time without reallocation, while value lookup requires  O(n)  pointer chasing.\nA bounded or linked Stack enforces Last-In, First-Out (LIFO) discipline where push(), pop(), and peek() all execute in strict  O(1)  time:\nFor a dense graph  G = (V, E)  where  |E| \\approx |V|^2 , an Adjacency Matrix  A \\in (\\mathbb{R} \\cup \\{\\infty\\})^{|V| \\times |V|}  tests edge existence in  O(1)  time at  \\Theta(|V|^2)  space cost, whereas full matrix BFS/DFS traversal takes  O(|V|^2)  (or  O(n^2)  for  n = |V|  vertices):\nFigure 1.1: 5-Vertex weighted directed graph G=(V,E) showing shortest-path relaxation distances from source V0 to sink V4.\nFrom \\ To\nV_0\nV_1\nV_2\nV_3\nV_4\nV0\n0\n4\n2\n\\infty\n\\infty\nV1\n\\infty\n0\n\\infty\n5\n\\infty\nV2\n\\infty\n1\n0\n8\n10\nV3\n\\infty\n\\infty\n\\infty\n0\n3\nV4\n\\infty\n\\infty\n\\infty\n\\infty\n0",
+    "fullText": "Data Structures in C\n1. Linear Memory Models & Pointer Structures Arrays & Contiguous Row-Major Memory Addressing —  O(1)  Random Access Singly Linked List — Heap Allocation & Pointer Invariants (Click ▶ to expand or export PDF to auto-expand) 2. Stack ADT & LIFO Traversal in C 3. Weighted Directed Graphs & Adjacency Matrix\nCS-201 Lecture Summary: Low-level memory layout, pointer-linked dynamic structures, LIFO stack frames, and graph adjacency matrices in ISO C99. Companion sorting notes: Sorting & Asymptotic Complexity Cheat Sheet.\nFor a 1D array with element width  w = \\text{sizeof}(T)  bytes and lower bound index  lower , the physical virtual address of element a[k] is computed directly in  O(1)  arithmetic:  loc(a[k]) = Base(a) + w(k - lower) .\nSpatial Cache Locality: Sequential traversal streams cache lines efficiently, yielding amortized  \\Theta(n)  scan throughput.\nInsertion / Deletion Penalty: Shifting  n - k  trailing elements requires  O(n)  worst-case memory moves, motivating dynamic linked lists.\nUnlike contiguous arrays, each heap-allocated struct Node stores an explicit pointer to its successor. Head insertion executes in  O(1)  time without reallocation, while value lookup requires  O(n)  pointer chasing.\nA bounded or linked Stack enforces Last-In, First-Out (LIFO) discipline where push(), pop(), and peek() all execute in strict  O(1)  time:\nFor a dense graph  G = (V, E)  where  |E| \\approx |V|^2 , an Adjacency Matrix  A \\in (\\mathbb{R} \\cup \\{\\infty\\})^{|V| \\times |V|}  tests edge existence in  O(1)  time at  \\Theta(|V|^2)  space cost, whereas full matrix BFS/DFS traversal takes  O(|V|^2)  (or  O(n^2)  for  n = |V|  vertices):\nFigure 1.1: 5-Vertex weighted directed graph G=(V,E) showing shortest-path relaxation distances from source V0 to sink V4.\nFrom \\ To\nV_0\nV_1\nV_2\nV_3\nV_4\nV0\n0\n4\n2\n\\infty\n\\infty\nV1\n\\infty\n0\n\\infty\n5\n\\infty\nV2\n\\infty\n1\n0\n8\n10\nV3\n\\infty\n\\infty\n\\infty\n0\n3\nV4\n\\infty\n\\infty\n\\infty\n\\infty\n0\n#include <stdio.h>\n#include <stdlib.h>\n\ntypedef struct Node {\n    int data;\n    struct Node *next;\n} Node;\n\nNode* pushFront(Node *head, int value) {\n    Node *fresh = (Node *)malloc(sizeof(Node));\n    if (!fresh) return head;\n    fresh->data = value;\n    fresh->next = head;\n    return fresh;\n}\n\nvoid freeList(Node *head) {\n    while (head != NULL) {\n        Node *tmp = head;\n        head = head->next;\n        free(tmp);\n    }\n}\n#include <stdio.h>\n#include <stdbool.h>\n\n#define MAX_CAPACITY 64\n\ntypedef struct {\n    int items[MAX_CAPACITY];\n    int top;\n} Stack;\n\nvoid initStack(Stack *s) { s->top = -1; }\nbool isEmpty(const Stack *s) { return s->top == -1; }\nbool isFull(const Stack *s)  { return s->top == MAX_CAPACITY - 1; }\n\nbool push(Stack *s, int val) {\n    if (isFull(s)) return false;\n    s->items[++(s->top)] = val;\n    return true;\n}\n\nint pop(Stack *s, int *err) {\n    if (isEmpty(s)) { *err = 1; return -1; }\n    *err = 0;\n    return s->items[(s->top)--];\n}\n\nvoid traverseStack(const Stack *s) {\n    printf(\"TOP -> \");\n    for (int i = s->top; i >= 0; --i) {\n        printf(\"[%d] \", s->items[i]);\n    }\n    printf(\"-> BOTTOM\\n\");\n}\nO(1) w = \\text{sizeof}(T) lower O(1) loc(a[k]) = Base(a) + w(k - lower) \\text{Row-Major } loc(A[i][j]) = Base(A) + w \\cdot \\big((i - r_0) \\cdot N_{\\text{cols}} + (j - c_0)\\big) \\Theta(n) n - k O(n) O(1) O(n) O(1) G = (V, E) |E| \\approx |V|^2 A \\in (\\mathbb{R} \\cup \\{\\infty\\})^{|V| \\times |V|} O(1) \\Theta(|V|^2) O(|V|^2) O(n^2) n = |V| V_0 V_1 V_2 V_3 V_4 \\infty \\infty \\infty \\infty \\infty \\infty \\infty \\infty \\infty \\infty \\infty \\infty \\infty"
+  },
+  "createdAt": "2026-12-10T11:04:49.224Z",
+  "updatedAt": "2026-12-10T11:04:49.224Z"
+}

@@ -1,0 +1,807 @@
+{
+  "id": "page_iot",
+  "title": "Introduction to Internet of Things",
+  "icon": "eng:cpu",
+  "cover": {
+    "type": "gradient",
+    "value": "quantum-violet",
+    "focalY": 50
+  },
+  "content": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "calloutBlock",
+        "attrs": {
+          "icon": "📡",
+          "variant": "purple"
+        },
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "5-Layer IoT Reference Architecture (Exam Core):",
+                "marks": [
+                  {
+                    "type": "bold"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "orderedList",
+            "attrs": {
+              "start": 1
+            },
+            "content": [
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Perception / Sensing Layer: ",
+                        "marks": [
+                          {
+                            "type": "bold"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "text",
+                        "text": "Physical transducers (DHT22, IMU, Hall-effect, LiDAR), ADCs, and RFID/NFC tags acquiring raw environmental signals."
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Network & Transport Layer: ",
+                        "marks": [
+                          {
+                            "type": "bold"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "text",
+                        "text": "RF access & routing across Wi-Fi, BLE, Zigbee (802.15.4), LoRaWAN, and 6LoWPAN/IPv6 gateways."
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Edge / Fog Middleware Layer: ",
+                        "marks": [
+                          {
+                            "type": "bold"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "text",
+                        "text": "MQTT brokers, time-series ingestion (InfluxDB), anomaly filtering, and deterministic local actuation."
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Application Layer: ",
+                        "marks": [
+                          {
+                            "type": "bold"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "text",
+                        "text": "Domain vertical dashboards — smart grid SCADA, precision agriculture, cold-chain telemetry, and predictive maintenance."
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Business & Governance Layer: ",
+                        "marks": [
+                          {
+                            "type": "bold"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "text",
+                        "text": "Fleet lifecycle management, OTA firmware orchestration, SLA analytics, and device identity policies."
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "heading",
+        "attrs": {
+          "level": 2
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "1. Application Layer Protocols: REST vs. WebSocket vs. MQTT"
+          }
+        ]
+      },
+      {
+        "type": "table",
+        "content": [
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableHeader",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "left"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Feature",
+                        "marks": [
+                          {
+                            "type": "bold"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableHeader",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "left"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "REST (HTTP/1.1 + TLS)",
+                        "marks": [
+                          {
+                            "type": "bold"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableHeader",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "left"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "WebSocket (RFC 6455)",
+                        "marks": [
+                          {
+                            "type": "bold"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableHeader",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "left"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "MQTT v3.1.1 / v5.0",
+                        "marks": [
+                          {
+                            "type": "bold"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "left"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Messaging Paradigm",
+                        "marks": [
+                          {
+                            "type": "bold"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "left"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Stateless Request / Response"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "left"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Full-Duplex Point-to-Point Pipe"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "left"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Topic-Based Publish / Subscribe"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "left"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Min Frame Overhead",
+                        "marks": [
+                          {
+                            "type": "bold"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "left"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "~200–800 bytes ASCII headers"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "left"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "2–14 bytes binary framing"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "left"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "2 bytes fixed binary header",
+                        "marks": [
+                          {
+                            "type": "bold"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "left"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Delivery Guarantees",
+                        "marks": [
+                          {
+                            "type": "bold"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "left"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "TCP ACK per HTTP transaction"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "left"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "TCP ordered stream (no native QoS)"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "left"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "QoS 0 (At most once), QoS 1, QoS 2"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "left"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Battery & Sleep Fit",
+                        "marks": [
+                          {
+                            "type": "bold"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "left"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "High handshake energy cost"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "left"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Continuous keep-alive drain"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "left"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Ultra-low duty cycle + Last Will (LWT)"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "heading",
+        "attrs": {
+          "level": 2
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "2. RF Protocol Range vs. Throughput Trade-Off"
+          }
+        ]
+      },
+      {
+        "type": "imageBlock",
+        "attrs": {
+          "src": "/assets/1765360003000-iot-protocol-range-bandwidth.svg",
+          "alt": "IoT Wireless Protocol Range vs Throughput Diagram",
+          "caption": "Figure 3.1: Wireless IoT link trade-off across WPAN (BLE/Zigbee), WLAN (Wi-Fi 6), Cellular (NB-IoT/LTE-M), and LPWAN (LoRaWAN).",
+          "width": 90,
+          "align": "center"
+        }
+      },
+      {
+        "type": "heading",
+        "attrs": {
+          "level": 2
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "3. ESP32 Wi-Fi + MQTT Telemetry Publisher (C++)"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "Non-blocking firmware pattern for an "
+          },
+          {
+            "type": "text",
+            "text": "ESP32",
+            "marks": [
+              {
+                "type": "bold"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": " edge sensor node publishing JSON telemetry every 5 seconds to an local Mosquitto MQTT broker:"
+          }
+        ]
+      },
+      {
+        "type": "codeBlock",
+        "attrs": {
+          "language": "cpp",
+          "showLineNumbers": true
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "#include <WiFi.h>\n#include <PubSubClient.h>\n\nconst char* WIFI_SSID   = \"Campus_IoT_Lab\";\nconst char* WIFI_PASS   = \"embedded-systems-2026\";\nconst char* MQTT_BROKER = \"192.168.10.50\";\nconst uint16_t MQTT_PORT = 1883;\n\nWiFiClient espClient;\nPubSubClient mqtt(espClient);\nunsigned long lastPublishMs = 0;\n\nvoid ensureMqttConnected() {\n    while (!mqtt.connected()) {\n        if (mqtt.connect(\"esp32-node-07\", \"lab_user\", \"lab_token\")) {\n            mqtt.subscribe(\"campus/lab3/esp32/cmd\");\n        } else {\n            delay(1500);\n        }\n    }\n}\n\nvoid setup() {\n    Serial.begin(115200);\n    WiFi.mode(WIFI_STA);\n    WiFi.begin(WIFI_SSID, WIFI_PASS);\n    while (WiFi.status() != WL_CONNECTED) { delay(250); }\n    mqtt.setServer(MQTT_BROKER, MQTT_PORT);\n}\n\nvoid loop() {\n    if (!mqtt.connected()) ensureMqttConnected();\n    mqtt.loop();\n\n    if (millis() - lastPublishMs >= 5000) {\n        lastPublishMs = millis();\n        float tempC = 24.6f;\n        int rssi    = WiFi.RSSI();\n\n        char payload[128];\n        snprintf(payload, sizeof(payload),\n                 \"{\\\"node\\\":\\\"esp32-07\\\",\\\"tempC\\\":%.2f,\\\"rssi\\\":%d}\",\n                 tempC, rssi);\n        mqtt.publish(\"campus/lab3/esp32/telemetry\", payload, true);\n    }\n}"
+          }
+        ]
+      },
+      {
+        "type": "toggleBlock",
+        "attrs": {
+          "open": true,
+          "level": 0
+        },
+        "content": [
+          {
+            "type": "toggleSummary",
+            "content": [
+              {
+                "type": "text",
+                "text": "RF Link Budget & Free-Space Path Loss (FSPL)",
+                "marks": [
+                  {
+                    "type": "bold"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "For carrier frequency "
+              },
+              {
+                "type": "inlineMath",
+                "attrs": {
+                  "latex": "f"
+                }
+              },
+              {
+                "type": "text",
+                "text": " (Hz), line-of-sight distance "
+              },
+              {
+                "type": "inlineMath",
+                "attrs": {
+                  "latex": "d"
+                }
+              },
+              {
+                "type": "text",
+                "text": " (m), and antenna gains "
+              },
+              {
+                "type": "inlineMath",
+                "attrs": {
+                  "latex": "G_t, G_r"
+                }
+              },
+              {
+                "type": "text",
+                "text": " (dBi), the attenuation in decibels obeys:"
+              }
+            ]
+          },
+          {
+            "type": "mathBlock",
+            "attrs": {
+              "latex": "\\text{FSPL (dB)} = 20\\log_{10}(d) + 20\\log_{10}(f) + 20\\log_{10}\\!\\left(\\frac{4\\pi}{c}\\right) - G_t - G_r"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "plainTextIndex": {
+    "title": "Introduction to Internet of Things",
+    "headings": [
+      "1. Application Layer Protocols: REST vs. WebSocket vs. MQTT",
+      "2. RF Protocol Range vs. Throughput Trade-Off",
+      "3. ESP32 Wi-Fi + MQTT Telemetry Publisher (C++)",
+      "RF Link Budget & Free-Space Path Loss (FSPL)"
+    ],
+    "codeBlocks": [
+      "#include <WiFi.h>\n#include <PubSubClient.h>\n\nconst char* WIFI_SSID   = \"Campus_IoT_Lab\";\nconst char* WIFI_PASS   = \"embedded-systems-2026\";\nconst char* MQTT_BROKER = \"192.168.10.50\";\nconst uint16_t MQTT_PORT = 1883;\n\nWiFiClient espClient;\nPubSubClient mqtt(espClient);\nunsigned long lastPublishMs = 0;\n\nvoid ensureMqttConnected() {\n    while (!mqtt.connected()) {\n        if (mqtt.connect(\"esp32-node-07\", \"lab_user\", \"lab_token\")) {\n            mqtt.subscribe(\"campus/lab3/esp32/cmd\");\n        } else {\n            delay(1500);\n        }\n    }\n}\n\nvoid setup() {\n    Serial.begin(115200);\n    WiFi.mode(WIFI_STA);\n    WiFi.begin(WIFI_SSID, WIFI_PASS);\n    while (WiFi.status() != WL_CONNECTED) { delay(250); }\n    mqtt.setServer(MQTT_BROKER, MQTT_PORT);\n}\n\nvoid loop() {\n    if (!mqtt.connected()) ensureMqttConnected();\n    mqtt.loop();\n\n    if (millis() - lastPublishMs >= 5000) {\n        lastPublishMs = millis();\n        float tempC = 24.6f;\n        int rssi    = WiFi.RSSI();\n\n        char payload[128];\n        snprintf(payload, sizeof(payload),\n                 \"{\\\"node\\\":\\\"esp32-07\\\",\\\"tempC\\\":%.2f,\\\"rssi\\\":%d}\",\n                 tempC, rssi);\n        mqtt.publish(\"campus/lab3/esp32/telemetry\", payload, true);\n    }\n}"
+    ],
+    "mathFormulas": [
+      "f",
+      "d",
+      "G_t, G_r",
+      "\\text{FSPL (dB)} = 20\\log_{10}(d) + 20\\log_{10}(f) + 20\\log_{10}\\!\\left(\\frac{4\\pi}{c}\\right) - G_t - G_r"
+    ],
+    "bodyText": "5-Layer IoT Reference Architecture (Exam Core):\nPerception / Sensing Layer: Physical transducers (DHT22, IMU, Hall-effect, LiDAR), ADCs, and RFID/NFC tags acquiring raw environmental signals.\nNetwork & Transport Layer: RF access & routing across Wi-Fi, BLE, Zigbee (802.15.4), LoRaWAN, and 6LoWPAN/IPv6 gateways.\nEdge / Fog Middleware Layer: MQTT brokers, time-series ingestion (InfluxDB), anomaly filtering, and deterministic local actuation.\nApplication Layer: Domain vertical dashboards — smart grid SCADA, precision agriculture, cold-chain telemetry, and predictive maintenance.\nBusiness & Governance Layer: Fleet lifecycle management, OTA firmware orchestration, SLA analytics, and device identity policies.\nFeature\nREST (HTTP/1.1 + TLS)\nWebSocket (RFC 6455)\nMQTT v3.1.1 / v5.0\nMessaging Paradigm\nStateless Request / Response\nFull-Duplex Point-to-Point Pipe\nTopic-Based Publish / Subscribe\nMin Frame Overhead\n~200–800 bytes ASCII headers\n2–14 bytes binary framing\n2 bytes fixed binary header\nDelivery Guarantees\nTCP ACK per HTTP transaction\nTCP ordered stream (no native QoS)\nQoS 0 (At most once), QoS 1, QoS 2\nBattery & Sleep Fit\nHigh handshake energy cost\nContinuous keep-alive drain\nUltra-low duty cycle + Last Will (LWT)\nFigure 3.1: Wireless IoT link trade-off across WPAN (BLE/Zigbee), WLAN (Wi-Fi 6), Cellular (NB-IoT/LTE-M), and LPWAN (LoRaWAN).\nNon-blocking firmware pattern for an ESP32 edge sensor node publishing JSON telemetry every 5 seconds to an local Mosquitto MQTT broker:\nFor carrier frequency  f  (Hz), line-of-sight distance  d  (m), and antenna gains  G_t, G_r  (dBi), the attenuation in decibels obeys:",
+    "fullText": "Introduction to Internet of Things\n1. Application Layer Protocols: REST vs. WebSocket vs. MQTT 2. RF Protocol Range vs. Throughput Trade-Off 3. ESP32 Wi-Fi + MQTT Telemetry Publisher (C++) RF Link Budget & Free-Space Path Loss (FSPL)\n5-Layer IoT Reference Architecture (Exam Core):\nPerception / Sensing Layer: Physical transducers (DHT22, IMU, Hall-effect, LiDAR), ADCs, and RFID/NFC tags acquiring raw environmental signals.\nNetwork & Transport Layer: RF access & routing across Wi-Fi, BLE, Zigbee (802.15.4), LoRaWAN, and 6LoWPAN/IPv6 gateways.\nEdge / Fog Middleware Layer: MQTT brokers, time-series ingestion (InfluxDB), anomaly filtering, and deterministic local actuation.\nApplication Layer: Domain vertical dashboards — smart grid SCADA, precision agriculture, cold-chain telemetry, and predictive maintenance.\nBusiness & Governance Layer: Fleet lifecycle management, OTA firmware orchestration, SLA analytics, and device identity policies.\nFeature\nREST (HTTP/1.1 + TLS)\nWebSocket (RFC 6455)\nMQTT v3.1.1 / v5.0\nMessaging Paradigm\nStateless Request / Response\nFull-Duplex Point-to-Point Pipe\nTopic-Based Publish / Subscribe\nMin Frame Overhead\n~200–800 bytes ASCII headers\n2–14 bytes binary framing\n2 bytes fixed binary header\nDelivery Guarantees\nTCP ACK per HTTP transaction\nTCP ordered stream (no native QoS)\nQoS 0 (At most once), QoS 1, QoS 2\nBattery & Sleep Fit\nHigh handshake energy cost\nContinuous keep-alive drain\nUltra-low duty cycle + Last Will (LWT)\nFigure 3.1: Wireless IoT link trade-off across WPAN (BLE/Zigbee), WLAN (Wi-Fi 6), Cellular (NB-IoT/LTE-M), and LPWAN (LoRaWAN).\nNon-blocking firmware pattern for an ESP32 edge sensor node publishing JSON telemetry every 5 seconds to an local Mosquitto MQTT broker:\nFor carrier frequency  f  (Hz), line-of-sight distance  d  (m), and antenna gains  G_t, G_r  (dBi), the attenuation in decibels obeys:\n#include <WiFi.h>\n#include <PubSubClient.h>\n\nconst char* WIFI_SSID   = \"Campus_IoT_Lab\";\nconst char* WIFI_PASS   = \"embedded-systems-2026\";\nconst char* MQTT_BROKER = \"192.168.10.50\";\nconst uint16_t MQTT_PORT = 1883;\n\nWiFiClient espClient;\nPubSubClient mqtt(espClient);\nunsigned long lastPublishMs = 0;\n\nvoid ensureMqttConnected() {\n    while (!mqtt.connected()) {\n        if (mqtt.connect(\"esp32-node-07\", \"lab_user\", \"lab_token\")) {\n            mqtt.subscribe(\"campus/lab3/esp32/cmd\");\n        } else {\n            delay(1500);\n        }\n    }\n}\n\nvoid setup() {\n    Serial.begin(115200);\n    WiFi.mode(WIFI_STA);\n    WiFi.begin(WIFI_SSID, WIFI_PASS);\n    while (WiFi.status() != WL_CONNECTED) { delay(250); }\n    mqtt.setServer(MQTT_BROKER, MQTT_PORT);\n}\n\nvoid loop() {\n    if (!mqtt.connected()) ensureMqttConnected();\n    mqtt.loop();\n\n    if (millis() - lastPublishMs >= 5000) {\n        lastPublishMs = millis();\n        float tempC = 24.6f;\n        int rssi    = WiFi.RSSI();\n\n        char payload[128];\n        snprintf(payload, sizeof(payload),\n                 \"{\\\"node\\\":\\\"esp32-07\\\",\\\"tempC\\\":%.2f,\\\"rssi\\\":%d}\",\n                 tempC, rssi);\n        mqtt.publish(\"campus/lab3/esp32/telemetry\", payload, true);\n    }\n}\nf d G_t, G_r \\text{FSPL (dB)} = 20\\log_{10}(d) + 20\\log_{10}(f) + 20\\log_{10}\\!\\left(\\frac{4\\pi}{c}\\right) - G_t - G_r"
+  },
+  "createdAt": "2026-12-10T11:04:49.224Z",
+  "updatedAt": "2026-12-10T11:04:49.224Z"
+}

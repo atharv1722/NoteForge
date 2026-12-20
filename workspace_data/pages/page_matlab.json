@@ -1,0 +1,721 @@
+{
+  "id": "page_matlab",
+  "title": "MATLAB Programming",
+  "icon": "eng:matrix",
+  "cover": {
+    "type": "gradient",
+    "value": "deep-matrix",
+    "focalY": 50
+  },
+  "content": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "calloutBlock",
+        "attrs": {
+          "icon": "🧮",
+          "variant": "success"
+        },
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "ENGR-105 Numerical Computing: ",
+                "marks": [
+                  {
+                    "type": "bold"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": "MATLAB treats every numeric entity as a column-major double-precision matrix by default. Vectorizing loops yields 10x–50x speedups in signal processing and control simulations."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "heading",
+        "attrs": {
+          "level": 2
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "1. M-File Scripts vs. MATLAB Functions"
+          }
+        ]
+      },
+      {
+        "type": "table",
+        "content": [
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableHeader",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "left"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Dimension",
+                        "marks": [
+                          {
+                            "type": "bold"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableHeader",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "left"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "M-File Script (.m)",
+                        "marks": [
+                          {
+                            "type": "bold"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableHeader",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "left"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "M-File Function (.m)",
+                        "marks": [
+                          {
+                            "type": "bold"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "left"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Declaration Header",
+                        "marks": [
+                          {
+                            "type": "bold"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "left"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "No header keyword; executes top-to-bottom commands"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "left"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "function [y1, y2] = fnName(x1, x2)",
+                        "marks": [
+                          {
+                            "type": "code"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "left"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Workspace Scope",
+                        "marks": [
+                          {
+                            "type": "bold"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "left"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Operates directly on Base Workspace variables"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "left"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Isolated local stack workspace (prevents variable collisions)"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "left"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Arguments & Return",
+                        "marks": [
+                          {
+                            "type": "bold"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "left"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "None — reads pre-existing variables in session"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "left"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Explicit positional/named inputs and multiple return vectors"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "left"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Best Engineering Use",
+                        "marks": [
+                          {
+                            "type": "bold"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "left"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Driver workflows, plotting figures, lab report batch runs"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null,
+                  "textAlign": "left"
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Reusable numerical solvers, ODE right-hand sides, DSP filters"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "heading",
+        "attrs": {
+          "level": 2
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "2. Matrix Subscripting & Loop Control"
+          }
+        ]
+      },
+      {
+        "type": "toggleBlock",
+        "attrs": {
+          "open": true,
+          "level": 0
+        },
+        "content": [
+          {
+            "type": "toggleSummary",
+            "content": [
+              {
+                "type": "text",
+                "text": "Matrix Subscripting, Colon Slicing & Linear Indexing",
+                "marks": [
+                  {
+                    "type": "bold"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "MATLAB uses "
+              },
+              {
+                "type": "text",
+                "text": "1-based column-major",
+                "marks": [
+                  {
+                    "type": "bold"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " indexing. For "
+              },
+              {
+                "type": "inlineMath",
+                "attrs": {
+                  "latex": "A \\in \\mathbb{R}^{M \\times N}"
+                }
+              },
+              {
+                "type": "text",
+                "text": ", entry "
+              },
+              {
+                "type": "text",
+                "text": "A(i, j)",
+                "marks": [
+                  {
+                    "type": "code"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " maps to single linear subscript "
+              },
+              {
+                "type": "inlineMath",
+                "attrs": {
+                  "latex": "k = (j - 1)M + i"
+                }
+              },
+              {
+                "type": "text",
+                "text": ". Continuous state-space dynamics are expressed cleanly as:"
+              }
+            ]
+          },
+          {
+            "type": "mathBlock",
+            "attrs": {
+              "latex": "\\dot{\\mathbf{x}}(t) = \\mathbf{A}\\mathbf{x}(t) + \\mathbf{B}\\mathbf{u}(t), \\qquad \\mathbf{y}(t) = \\mathbf{C}\\mathbf{x}(t) + \\mathbf{D}\\mathbf{u}(t)"
+            }
+          },
+          {
+            "type": "codeBlock",
+            "attrs": {
+              "language": "matlab",
+              "showLineNumbers": true
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "A = [12  4  9  15;\n      3 18  7   2;\n     21  6 14  11];\n\nsubBlock  = A(1:2, 2:4);       % Top-right 2x3 submatrix\ncolSums   = sum(A, 1);         % Row vector of column sums\nhighMask  = A(A >= 12);        % Logical indexing filter (>11)\nx_sol     = A(:, 1:3) \\ [1; 0; 2]; % Solve 3x3 linear system Ax = b"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "toggleBlock",
+        "attrs": {
+          "open": true,
+          "level": 0
+        },
+        "content": [
+          {
+            "type": "toggleSummary",
+            "content": [
+              {
+                "type": "text",
+                "text": "Loop Control & Centered Pyramid Star-Pattern Generator",
+                "marks": [
+                  {
+                    "type": "bold"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Always preallocate output matrices with "
+              },
+              {
+                "type": "text",
+                "text": "zeros(rows, cols)",
+                "marks": [
+                  {
+                    "type": "code"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " prior to "
+              },
+              {
+                "type": "text",
+                "text": "for",
+                "marks": [
+                  {
+                    "type": "code"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " or "
+              },
+              {
+                "type": "text",
+                "text": "while",
+                "marks": [
+                  {
+                    "type": "code"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " loops to prevent "
+              },
+              {
+                "type": "inlineMath",
+                "attrs": {
+                  "latex": "O(n^2)"
+                }
+              },
+              {
+                "type": "text",
+                "text": " dynamic array copying. Below is a classic nested-loop pyramid pattern routine:"
+              }
+            ]
+          },
+          {
+            "type": "codeBlock",
+            "attrs": {
+              "language": "matlab",
+              "showLineNumbers": true
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "function printStarPyramid(rows)\n    % Prints a symmetric centered pyramid of height 'rows'\n    for r = 1:rows\n        for s = 1:(rows - r)\n            fprintf(' ');\n        end\n        for k = 1:(2*r - 1)\n            fprintf('*');\n        end\n        fprintf('\\n');\n    end\nend"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "heading",
+        "attrs": {
+          "level": 2
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "3. Underdamped Second-Order Step & Envelope Plot"
+          }
+        ]
+      },
+      {
+        "type": "codeBlock",
+        "attrs": {
+          "language": "matlab",
+          "showLineNumbers": true
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "% Damped harmonic oscillator response: y(t) = exp(-zeta*wn*t) * cos(wd*t)\nwn   = 10;                       % Natural frequency (rad/s)\nzeta = 0.18;                     % Damping ratio (0 < zeta < 1)\nwd   = wn * sqrt(1 - zeta^2);    % Damped natural frequency\nt    = linspace(0, 2.5, 800);    % Time vector (s)\n\nenv  = exp(-zeta * wn * t);\ny    = env .* cos(wd * t);\n\nfigure('Color', 'w');\nplot(t, y, 'b-', 'LineWidth', 1.8); hold on;\nplot(t, env, 'r--', t, -env, 'r--', 'LineWidth', 1.2);\ngrid on;\nxlabel('Time t (seconds)');\nylabel('Displacement y(t)');\ntitle('Underdamped 2nd-Order Transient Response & Exponential Envelope');\nlegend('y(t)', '+/- Envelope', 'Location', 'northeast');"
+          }
+        ]
+      },
+      {
+        "type": "heading",
+        "attrs": {
+          "level": 2
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "4. Attached Lab Reference Sheet"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "Click the local PDF attachment card below to open the offline "
+          },
+          {
+            "type": "text",
+            "text": "MATLAB Engineering Quick Reference",
+            "marks": [
+              {
+                "type": "bold"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": " in a new browser tab:"
+          }
+        ]
+      },
+      {
+        "type": "fileAttachment",
+        "attrs": {
+          "url": "/assets/1765360002000-MATLAB_Engineering_Quick_Reference.pdf",
+          "filename": "MATLAB_Engineering_Quick_Reference.pdf",
+          "size": 1651,
+          "mimeType": "application/pdf"
+        }
+      }
+    ]
+  },
+  "plainTextIndex": {
+    "title": "MATLAB Programming",
+    "headings": [
+      "1. M-File Scripts vs. MATLAB Functions",
+      "2. Matrix Subscripting & Loop Control",
+      "Matrix Subscripting, Colon Slicing & Linear Indexing",
+      "Loop Control & Centered Pyramid Star-Pattern Generator",
+      "3. Underdamped Second-Order Step & Envelope Plot",
+      "4. Attached Lab Reference Sheet"
+    ],
+    "codeBlocks": [
+      "A = [12  4  9  15;\n      3 18  7   2;\n     21  6 14  11];\n\nsubBlock  = A(1:2, 2:4);       % Top-right 2x3 submatrix\ncolSums   = sum(A, 1);         % Row vector of column sums\nhighMask  = A(A >= 12);        % Logical indexing filter (>11)\nx_sol     = A(:, 1:3) \\ [1; 0; 2]; % Solve 3x3 linear system Ax = b",
+      "function printStarPyramid(rows)\n    % Prints a symmetric centered pyramid of height 'rows'\n    for r = 1:rows\n        for s = 1:(rows - r)\n            fprintf(' ');\n        end\n        for k = 1:(2*r - 1)\n            fprintf('*');\n        end\n        fprintf('\\n');\n    end\nend",
+      "% Damped harmonic oscillator response: y(t) = exp(-zeta*wn*t) * cos(wd*t)\nwn   = 10;                       % Natural frequency (rad/s)\nzeta = 0.18;                     % Damping ratio (0 < zeta < 1)\nwd   = wn * sqrt(1 - zeta^2);    % Damped natural frequency\nt    = linspace(0, 2.5, 800);    % Time vector (s)\n\nenv  = exp(-zeta * wn * t);\ny    = env .* cos(wd * t);\n\nfigure('Color', 'w');\nplot(t, y, 'b-', 'LineWidth', 1.8); hold on;\nplot(t, env, 'r--', t, -env, 'r--', 'LineWidth', 1.2);\ngrid on;\nxlabel('Time t (seconds)');\nylabel('Displacement y(t)');\ntitle('Underdamped 2nd-Order Transient Response & Exponential Envelope');\nlegend('y(t)', '+/- Envelope', 'Location', 'northeast');"
+    ],
+    "mathFormulas": [
+      "A \\in \\mathbb{R}^{M \\times N}",
+      "k = (j - 1)M + i",
+      "\\dot{\\mathbf{x}}(t) = \\mathbf{A}\\mathbf{x}(t) + \\mathbf{B}\\mathbf{u}(t), \\qquad \\mathbf{y}(t) = \\mathbf{C}\\mathbf{x}(t) + \\mathbf{D}\\mathbf{u}(t)",
+      "O(n^2)"
+    ],
+    "bodyText": "ENGR-105 Numerical Computing: MATLAB treats every numeric entity as a column-major double-precision matrix by default. Vectorizing loops yields 10x–50x speedups in signal processing and control simulations.\nDimension\nM-File Script (.m)\nM-File Function (.m)\nDeclaration Header\nNo header keyword; executes top-to-bottom commands\nfunction [y1, y2] = fnName(x1, x2)\nWorkspace Scope\nOperates directly on Base Workspace variables\nIsolated local stack workspace (prevents variable collisions)\nArguments & Return\nNone — reads pre-existing variables in session\nExplicit positional/named inputs and multiple return vectors\nBest Engineering Use\nDriver workflows, plotting figures, lab report batch runs\nReusable numerical solvers, ODE right-hand sides, DSP filters\nMATLAB uses 1-based column-major indexing. For  A \\in \\mathbb{R}^{M \\times N} , entry A(i, j) maps to single linear subscript  k = (j - 1)M + i . Continuous state-space dynamics are expressed cleanly as:\nAlways preallocate output matrices with zeros(rows, cols) prior to for or while loops to prevent  O(n^2)  dynamic array copying. Below is a classic nested-loop pyramid pattern routine:\nClick the local PDF attachment card below to open the offline MATLAB Engineering Quick Reference in a new browser tab:\nMATLAB_Engineering_Quick_Reference.pdf",
+    "fullText": "MATLAB Programming\n1. M-File Scripts vs. MATLAB Functions 2. Matrix Subscripting & Loop Control Matrix Subscripting, Colon Slicing & Linear Indexing Loop Control & Centered Pyramid Star-Pattern Generator 3. Underdamped Second-Order Step & Envelope Plot 4. Attached Lab Reference Sheet\nENGR-105 Numerical Computing: MATLAB treats every numeric entity as a column-major double-precision matrix by default. Vectorizing loops yields 10x–50x speedups in signal processing and control simulations.\nDimension\nM-File Script (.m)\nM-File Function (.m)\nDeclaration Header\nNo header keyword; executes top-to-bottom commands\nfunction [y1, y2] = fnName(x1, x2)\nWorkspace Scope\nOperates directly on Base Workspace variables\nIsolated local stack workspace (prevents variable collisions)\nArguments & Return\nNone — reads pre-existing variables in session\nExplicit positional/named inputs and multiple return vectors\nBest Engineering Use\nDriver workflows, plotting figures, lab report batch runs\nReusable numerical solvers, ODE right-hand sides, DSP filters\nMATLAB uses 1-based column-major indexing. For  A \\in \\mathbb{R}^{M \\times N} , entry A(i, j) maps to single linear subscript  k = (j - 1)M + i . Continuous state-space dynamics are expressed cleanly as:\nAlways preallocate output matrices with zeros(rows, cols) prior to for or while loops to prevent  O(n^2)  dynamic array copying. Below is a classic nested-loop pyramid pattern routine:\nClick the local PDF attachment card below to open the offline MATLAB Engineering Quick Reference in a new browser tab:\nMATLAB_Engineering_Quick_Reference.pdf\nA = [12  4  9  15;\n      3 18  7   2;\n     21  6 14  11];\n\nsubBlock  = A(1:2, 2:4);       % Top-right 2x3 submatrix\ncolSums   = sum(A, 1);         % Row vector of column sums\nhighMask  = A(A >= 12);        % Logical indexing filter (>11)\nx_sol     = A(:, 1:3) \\ [1; 0; 2]; % Solve 3x3 linear system Ax = b\nfunction printStarPyramid(rows)\n    % Prints a symmetric centered pyramid of height 'rows'\n    for r = 1:rows\n        for s = 1:(rows - r)\n            fprintf(' ');\n        end\n        for k = 1:(2*r - 1)\n            fprintf('*');\n        end\n        fprintf('\\n');\n    end\nend\n% Damped harmonic oscillator response: y(t) = exp(-zeta*wn*t) * cos(wd*t)\nwn   = 10;                       % Natural frequency (rad/s)\nzeta = 0.18;                     % Damping ratio (0 < zeta < 1)\nwd   = wn * sqrt(1 - zeta^2);    % Damped natural frequency\nt    = linspace(0, 2.5, 800);    % Time vector (s)\n\nenv  = exp(-zeta * wn * t);\ny    = env .* cos(wd * t);\n\nfigure('Color', 'w');\nplot(t, y, 'b-', 'LineWidth', 1.8); hold on;\nplot(t, env, 'r--', t, -env, 'r--', 'LineWidth', 1.2);\ngrid on;\nxlabel('Time t (seconds)');\nylabel('Displacement y(t)');\ntitle('Underdamped 2nd-Order Transient Response & Exponential Envelope');\nlegend('y(t)', '+/- Envelope', 'Location', 'northeast');\nA \\in \\mathbb{R}^{M \\times N} k = (j - 1)M + i \\dot{\\mathbf{x}}(t) = \\mathbf{A}\\mathbf{x}(t) + \\mathbf{B}\\mathbf{u}(t), \\qquad \\mathbf{y}(t) = \\mathbf{C}\\mathbf{x}(t) + \\mathbf{D}\\mathbf{u}(t) O(n^2)"
+  },
+  "createdAt": "2026-12-10T11:04:49.224Z",
+  "updatedAt": "2026-12-10T11:04:49.224Z"
+}
