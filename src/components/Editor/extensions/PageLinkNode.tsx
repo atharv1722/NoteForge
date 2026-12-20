@@ -27,7 +27,14 @@ const PageLinkView: React.FC<NodeViewProps> = ({ node }) => {
           e.preventDefault();
           e.stopPropagation();
           if (!isPrintMode && pageId) {
-            onNavigatePage(pageId);
+            onNavigatePage(pageId, { newTab: e.ctrlKey || e.metaKey });
+          }
+        }}
+        onAuxClick={(e) => {
+          if (e.button === 1 && !isPrintMode && pageId) {
+            e.preventDefault();
+            e.stopPropagation();
+            onNavigatePage(pageId, { newTab: true });
           }
         }}
         className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[0.92em] font-medium transition ${

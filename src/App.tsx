@@ -1,14 +1,19 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
+  OpenTabState,
   PageCover,
   PageDocument,
   ProseMirrorNode,
+  TabViewTarget,
   ThemeId,
   TreeNodeMeta,
+  WorkspaceMeta,
 } from '../shared/types';
 import { storage } from './storage';
 import { applyThemeToDocument } from './theme/themeEngine';
 import { WorkspaceProvider } from './context/WorkspaceContext';
+import { TabBar } from './components/TabBar/TabBar';
+import { NewTabPicker } from './components/Views/NewTabPicker';
 import { Sidebar } from './components/Sidebar/Sidebar';
 import { TopBar, type SaveStatus } from './components/TopBar/TopBar';
 import { PageHeader } from './components/PageHeader/PageHeader';
@@ -17,8 +22,25 @@ import { CommandSearchModal } from './components/Modals/CommandSearchModal';
 import { ImageLightboxModal } from './components/Modals/ImageLightboxModal';
 import { FilePlus2, Loader2 } from 'lucide-react';
 
+function makeTabId(): string {
+  return `tab_${Date.now().toString(36)}_${Math.random().toString(16).slice(2, 7)}`;
+}
+
+function createTabState(target: TabViewTarget): OpenTabState {
+  return {
+    id: makeTabId(),
+    target,
+    history: [target],
+    historyIndex: 0,
+    scrollTop: 0,
+  };
+}
+
 export const WorkspaceApp: React.FC = () => {
+  const [workspaceMeta, setWorkspaceMeta] = useState<WorkspaceMeta | null>(null);
   const [treeNodes, setTreeNodes] = useState<TreeNodeMeta[]>([]);
+  const [tabs, setTabs] = useState<OpenTabState[]>([]);
+  const [activeTabId, setActiveTabId] = useState<string | null>(null);
   const [activePage, setActivePage] = useState<PageDocument | null>(null);
   const [loadingWorkspace, setLoadingWorkspace] = useState(true);
 
@@ -35,7 +57,15 @@ export const WorkspaceApp: React.FC = () => {
     caption?: string;
   }>({ src: null });
 
+  const mainScrollRef = useRef<HTMLDivElement>(null);
   const editorFocusRef = useRef<{ focusStart: () => void } | null>(null);
+  const closedTabsStackRef = useRef<OpenTabState[]>([]);
+  const tabsRef = useRef<OpenTabState[]>(tabs);
+  const activeTabIdRef = useRef<string | null>(activeTabId);
+
+  tabsRef.current = tabs;
+  activeTabIdRef.current = activeTabId;
+
   const pendingPatchRef = useRef<{
     pageId: string;
     patch: {
@@ -46,18 +76,50 @@ export const WorkspaceApp: React.FC = () => {
     };
   } | null>(null);
   const debounceTimerRef = useRef<number | null>(null);
+  const tabPersistTimerRef = useRef<number | null>(null);
+
+  const activeTab = useMemo(
+    () => tabs.find((t) => t.id === activeTabId) ?? tabs[0] ?? null,
+    [tabs, activeTabId]
+  );
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
     setTimeout(() => {
       setToastMessage((curr) => (curr === msg ? null : curr));
-    }, 3200);
+    }, 2800);
   }, []);
 
-  // Apply Notion Dark / Light / OLED Black theme tokens to <html>
   useEffect(() => {
     applyThemeToDocument(theme);
   }, [theme]);
+
+  // Persist openTabs & activeTabId cleanly across reloads
+  const scheduleTabPersistence = useCallback(
+    (nextTabs: OpenTabState[], nextActiveId: string | null) => {
+      if (tabPersistTimerRef.current !== null) {
+        window.clearTimeout(tabPersistTimerRef.current);
+      }
+      tabPersistTimerRef.current = window.setTimeout(() => {
+        void storage.updateMeta({
+          openTabs: nextTabs,
+          activeTabId: nextActiveId,
+        });
+      }, 220);
+    },
+    []
+  );
+
+  const captureCurrentScroll = useCallback((): OpenTabState[] => {
+    const scrollEl = mainScrollRef.current;
+    const currId = activeTabIdRef.current;
+    const currentTabs = tabsRef.current;
+    if (!scrollEl || !currId) return currentTabs;
+    const top = scrollEl.scrollTop;
+    return currentTabs.map((t) =>
+      t.id === currId ? { ...t, scrollTop: top } : t
+    );
+  }, []);
 
   const flushPendingSave = useCallback(async () => {
     if (debounceTimerRef.current !== null) {
@@ -115,25 +177,63 @@ export const WorkspaceApp: React.FC = () => {
     [flushPendingSave]
   );
 
-  const loadAndSelectPage = useCallback(
-    async (pageId: string) => {
+  // Sync activePage document whenever activeTab.target changes
+  const activeTarget = activeTab?.target ?? null;
+  const activeTabScrollTop = activeTab?.scrollTop ?? 0;
+
+  useEffect(() => {
+    if (loadingWorkspace) return;
+    let cancelled = false;
+
+    async function syncTarget() {
       await flushPendingSave();
-      try {
-        const doc = await storage.getPage(pageId);
-        setActivePage(doc);
-        document.title = doc.title || 'Untitled';
-        const url = new URL(window.location.href);
-        url.searchParams.set('page', pageId);
-        window.history.replaceState(null, '', url.toString());
-        void storage.updatePage(pageId, {
-          lastOpenedAt: new Date().toISOString(),
+
+      if (!activeTarget || activeTarget === '__NEW__' || activeTarget === '__HOME__') {
+        setActivePage(null);
+        document.title =
+          activeTarget === '__HOME__'
+            ? 'Home'
+            : activeTarget === '__NEW__'
+            ? 'New tab'
+            : workspaceMeta?.name || 'NoteForge';
+        requestAnimationFrame(() => {
+          if (mainScrollRef.current) {
+            mainScrollRef.current.scrollTop = activeTabScrollTop;
+          }
         });
-      } catch (err) {
-        console.error('Failed to load page:', err);
+        return;
       }
-    },
-    [flushPendingSave]
-  );
+
+      try {
+        const doc = await storage.getPage(activeTarget);
+        if (cancelled) return;
+        setActivePage(doc);
+        document.title = doc.title?.trim() || 'Untitled';
+
+        const url = new URL(window.location.href);
+        url.searchParams.set('page', doc.id);
+        window.history.replaceState(null, '', url.toString());
+
+        const openedAt = new Date().toISOString();
+        void storage.updatePage(doc.id, { lastOpenedAt: openedAt }).then(({ tree }) => {
+          if (!cancelled) setTreeNodes(tree.nodes);
+        });
+
+        requestAnimationFrame(() => {
+          if (mainScrollRef.current) {
+            mainScrollRef.current.scrollTop = activeTabScrollTop;
+          }
+        });
+      } catch {
+        if (!cancelled) setActivePage(null);
+      }
+    }
+
+    void syncTarget();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab?.id, activeTarget, loadingWorkspace, flushPendingSave]);
 
   // Initial Workspace Load
   useEffect(() => {
@@ -147,31 +247,50 @@ export const WorkspaceApp: React.FC = () => {
         ]);
         if (cancelled) return;
 
+        setWorkspaceMeta(meta);
         setTreeNodes(tree.nodes);
         setTheme(meta.theme || 'dark');
         setSidebarCollapsed(Boolean(meta.sidebarCollapsed));
 
+        const activeCandidates = tree.nodes.filter((n) => !n.isTrashed);
+        const validIds = new Set(activeCandidates.map((n) => n.id));
+
         const queryPageId = new URLSearchParams(window.location.search).get('page');
         const urlMatch = window.location.pathname.match(/^\/page\/([^/]+)/);
-        const requestedId = queryPageId ?? (urlMatch ? decodeURIComponent(urlMatch[1]) : null);
-        const activeCandidates = tree.nodes.filter((n) => !n.isTrashed);
-        const activeTabTarget = meta.openTabs.find(
-          (t) => t.id === meta.activeTabId
-        )?.target;
+        const requestedId =
+          queryPageId ?? (urlMatch ? decodeURIComponent(urlMatch[1]) : null);
 
-        const initialTarget =
-          activeCandidates.find((n) => n.id === requestedId)?.id ??
-          activeCandidates.find((n) => n.id === activeTabTarget)?.id ??
-          activeCandidates[0]?.id ??
-          null;
+        // Filter persisted openTabs to valid non-trashed pages or special targets
+        let restoredTabs = (meta.openTabs ?? []).filter(
+          (t) =>
+            t.target === '__NEW__' ||
+            t.target === '__HOME__' ||
+            validIds.has(t.target)
+        );
 
-        if (initialTarget) {
-          const doc = await storage.getPage(initialTarget);
-          if (!cancelled) {
-            setActivePage(doc);
-            document.title = doc.title || 'Untitled';
+        if (restoredTabs.length === 0) {
+          const fallbackTarget =
+            (requestedId && validIds.has(requestedId) ? requestedId : null) ??
+            activeCandidates[0]?.id ??
+            '__NEW__';
+          restoredTabs = [createTabState(fallbackTarget)];
+        } else if (requestedId && validIds.has(requestedId)) {
+          const existing = restoredTabs.find((t) => t.target === requestedId);
+          if (!existing) {
+            const added = createTabState(requestedId);
+            restoredTabs = [...restoredTabs, added];
+            meta.activeTabId = added.id;
+          } else {
+            meta.activeTabId = existing.id;
           }
         }
+
+        const resolvedActiveTabId =
+          restoredTabs.find((t) => t.id === meta.activeTabId)?.id ??
+          restoredTabs[0].id;
+
+        setTabs(restoredTabs);
+        setActiveTabId(resolvedActiveTabId);
       } catch (err) {
         console.error('Workspace initialization failed:', err);
       } finally {
@@ -184,29 +303,283 @@ export const WorkspaceApp: React.FC = () => {
     };
   }, []);
 
-  // Global Keyboard Shortcuts: Ctrl+K, Ctrl+\, Ctrl+Shift+F
+  // Tab & History Operations
+  const selectTab = useCallback(
+    (tabId: string) => {
+      if (tabId === activeTabIdRef.current) return;
+      const snapped = captureCurrentScroll();
+      setTabs(snapped);
+      setActiveTabId(tabId);
+      scheduleTabPersistence(snapped, tabId);
+    },
+    [captureCurrentScroll, scheduleTabPersistence]
+  );
+
+  const openNewTab = useCallback(
+    (target: TabViewTarget = '__NEW__') => {
+      const snapped = captureCurrentScroll();
+      const fresh = createTabState(target);
+      const currIdx = snapped.findIndex((t) => t.id === activeTabIdRef.current);
+      const nextTabs = [...snapped];
+      if (target === '__NEW__' || currIdx === -1) {
+        nextTabs.push(fresh);
+      } else {
+        nextTabs.splice(currIdx + 1, 0, fresh);
+      }
+      setTabs(nextTabs);
+      setActiveTabId(fresh.id);
+      scheduleTabPersistence(nextTabs, fresh.id);
+    },
+    [captureCurrentScroll, scheduleTabPersistence]
+  );
+
+  const navigateInActiveTab = useCallback(
+    (target: TabViewTarget) => {
+      const snapped = captureCurrentScroll();
+      const currId = activeTabIdRef.current;
+      if (!currId || snapped.length === 0) {
+        const fresh = createTabState(target);
+        setTabs([fresh]);
+        setActiveTabId(fresh.id);
+        scheduleTabPersistence([fresh], fresh.id);
+        return;
+      }
+
+      const nextTabs = snapped.map((tab) => {
+        if (tab.id !== currId) return tab;
+        if (tab.target === target) return tab;
+        const truncatedHistory = tab.history.slice(0, tab.historyIndex + 1);
+        const nextHistory = [...truncatedHistory, target];
+        return {
+          ...tab,
+          target,
+          history: nextHistory,
+          historyIndex: nextHistory.length - 1,
+          scrollTop: 0,
+        };
+      });
+
+      setTabs(nextTabs);
+      scheduleTabPersistence(nextTabs, currId);
+    },
+    [captureCurrentScroll, scheduleTabPersistence]
+  );
+
+  const handleNavigateTarget = useCallback(
+    (target: TabViewTarget, options?: { newTab?: boolean }) => {
+      if (options?.newTab) {
+        openNewTab(target);
+      } else {
+        navigateInActiveTab(target);
+      }
+    },
+    [openNewTab, navigateInActiveTab]
+  );
+
+  const closeTab = useCallback(
+    (tabId: string) => {
+      const snapped = captureCurrentScroll();
+      const idx = snapped.findIndex((t) => t.id === tabId);
+      if (idx === -1) return;
+
+      const closingTab = snapped[idx];
+      closedTabsStackRef.current.push(closingTab);
+
+      if (snapped.length === 1) {
+        const replacement = createTabState('__NEW__');
+        setTabs([replacement]);
+        setActiveTabId(replacement.id);
+        scheduleTabPersistence([replacement], replacement.id);
+        return;
+      }
+
+      const nextTabs = snapped.filter((t) => t.id !== tabId);
+      let nextActive = activeTabIdRef.current;
+      if (nextActive === tabId) {
+        const neighbor = nextTabs[Math.min(idx, nextTabs.length - 1)];
+        nextActive = neighbor.id;
+      }
+      setTabs(nextTabs);
+      setActiveTabId(nextActive);
+      scheduleTabPersistence(nextTabs, nextActive);
+    },
+    [captureCurrentScroll, scheduleTabPersistence]
+  );
+
+  const reopenLastClosedTab = useCallback(() => {
+    const popped = closedTabsStackRef.current.pop();
+    if (!popped) return;
+    const validIds = new Set(
+      treeNodes.filter((n) => !n.isTrashed).map((n) => n.id)
+    );
+    if (
+      popped.target !== '__NEW__' &&
+      popped.target !== '__HOME__' &&
+      !validIds.has(popped.target)
+    ) {
+      return;
+    }
+    const snapped = captureCurrentScroll();
+    const revived: OpenTabState = { ...popped, id: makeTabId() };
+    const nextTabs = [...snapped, revived];
+    setTabs(nextTabs);
+    setActiveTabId(revived.id);
+    scheduleTabPersistence(nextTabs, revived.id);
+  }, [captureCurrentScroll, scheduleTabPersistence, treeNodes]);
+
+  const reorderTabs = useCallback(
+    (fromIndex: number, toIndex: number) => {
+      const snapped = [...captureCurrentScroll()];
+      if (
+        fromIndex < 0 ||
+        fromIndex >= snapped.length ||
+        toIndex < 0 ||
+        toIndex >= snapped.length
+      ) {
+        return;
+      }
+      const [moved] = snapped.splice(fromIndex, 1);
+      snapped.splice(toIndex, 0, moved);
+      setTabs(snapped);
+      scheduleTabPersistence(snapped, activeTabIdRef.current);
+    },
+    [captureCurrentScroll, scheduleTabPersistence]
+  );
+
+  const canGoBack = Boolean(activeTab && activeTab.historyIndex > 0);
+  const canGoForward = Boolean(
+    activeTab && activeTab.historyIndex < activeTab.history.length - 1
+  );
+
+  const goBack = useCallback(() => {
+    const snapped = captureCurrentScroll();
+    const currId = activeTabIdRef.current;
+    if (!currId) return;
+    const nextTabs = snapped.map((tab) => {
+      if (tab.id !== currId || tab.historyIndex <= 0) return tab;
+      const nextIdx = tab.historyIndex - 1;
+      return {
+        ...tab,
+        target: tab.history[nextIdx],
+        historyIndex: nextIdx,
+        scrollTop: 0,
+      };
+    });
+    setTabs(nextTabs);
+    scheduleTabPersistence(nextTabs, currId);
+  }, [captureCurrentScroll, scheduleTabPersistence]);
+
+  const goForward = useCallback(() => {
+    const snapped = captureCurrentScroll();
+    const currId = activeTabIdRef.current;
+    if (!currId) return;
+    const nextTabs = snapped.map((tab) => {
+      if (tab.id !== currId || tab.historyIndex >= tab.history.length - 1) {
+        return tab;
+      }
+      const nextIdx = tab.historyIndex + 1;
+      return {
+        ...tab,
+        target: tab.history[nextIdx],
+        historyIndex: nextIdx,
+        scrollTop: 0,
+      };
+    });
+    setTabs(nextTabs);
+    scheduleTabPersistence(nextTabs, currId);
+  }, [captureCurrentScroll, scheduleTabPersistence]);
+
+  // Global Keyboard Shortcuts: Search, Sidebar, Tabs, and Back/Forward History
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      const mod = e.ctrlKey || e.metaKey;
+
+      // Quick Find: Ctrl/Cmd+K or Ctrl/Cmd+P
+      if (mod && !e.shiftKey && (e.key.toLowerCase() === 'k' || e.key.toLowerCase() === 'p')) {
         e.preventDefault();
         setSearchOpen((prev) => !prev);
-      } else if ((e.ctrlKey || e.metaKey) && e.key === '\\') {
+        return;
+      }
+
+      // Sidebar Toggle: Ctrl/Cmd+\
+      if (mod && e.key === '\\') {
         e.preventDefault();
-        setSidebarCollapsed((prev) => !prev);
-      } else if (
-        (e.ctrlKey || e.metaKey) &&
-        e.shiftKey &&
-        e.key.toLowerCase() === 'f'
-      ) {
+        setSidebarCollapsed((prev) => {
+          const next = !prev;
+          void storage.updateMeta({ sidebarCollapsed: next });
+          return next;
+        });
+        return;
+      }
+
+      // Focus Mode: Ctrl/Cmd+Shift+F
+      if (mod && e.shiftKey && e.key.toLowerCase() === 'f') {
         e.preventDefault();
         setFocusMode((prev) => !prev);
+        return;
+      }
+
+      // Reopen Last Closed Tab: Ctrl/Cmd+Shift+T or Alt+Shift+T
+      if ((mod || e.altKey) && e.shiftKey && e.key.toLowerCase() === 't') {
+        e.preventDefault();
+        reopenLastClosedTab();
+        return;
+      }
+
+      // New Tab: Ctrl/Cmd+T or Alt+T
+      if ((mod || e.altKey) && !e.shiftKey && e.key.toLowerCase() === 't') {
+        e.preventDefault();
+        openNewTab('__NEW__');
+        return;
+      }
+
+      // Close Active Tab: Ctrl/Cmd+W (safe when >1 tab) or Alt+W
+      if (((mod && tabsRef.current.length > 1) || e.altKey) && !e.shiftKey && e.key.toLowerCase() === 'w') {
+        if (activeTabIdRef.current) {
+          e.preventDefault();
+          closeTab(activeTabIdRef.current);
+        }
+        return;
+      }
+
+      // Switch Tab: Ctrl/Cmd+1..9
+      if (mod && !e.shiftKey && /^[1-9]$/.test(e.key)) {
+        const currentTabs = tabsRef.current;
+        if (currentTabs.length > 0) {
+          e.preventDefault();
+          const num = Number(e.key);
+          const targetTab =
+            num === 9
+              ? currentTabs[currentTabs.length - 1]
+              : currentTabs[Math.min(num - 1, currentTabs.length - 1)];
+          if (targetTab) selectTab(targetTab.id);
+        }
+        return;
+      }
+
+      // History Back / Forward: Alt+Left/Right or Ctrl/Cmd+[ / ]
+      if (
+        (e.altKey && e.key === 'ArrowLeft') ||
+        (mod && !e.shiftKey && e.key === '[')
+      ) {
+        e.preventDefault();
+        goBack();
+        return;
+      }
+
+      if (
+        (e.altKey && e.key === 'ArrowRight') ||
+        (mod && !e.shiftKey && e.key === ']')
+      ) {
+        e.preventDefault();
+        goForward();
       }
     };
+
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [closeTab, goBack, goForward, openNewTab, reopenLastClosedTab, selectTab]);
 
-  // Flush pending autosave before unload
   useEffect(() => {
     const onBeforeUnload = () => {
       if (pendingPatchRef.current) {
@@ -223,20 +596,26 @@ export const WorkspaceApp: React.FC = () => {
     void storage.updateMeta({ theme: next });
   };
 
-  const handleCreatePage = async (parentId: string | null) => {
+  const handleCreatePage = async (
+    parentId: string | null,
+    initialTitle = '',
+    openInNew = false
+  ) => {
     await flushPendingSave();
     try {
       const { page, tree } = await storage.createPage({
         parentId,
-        title: '',
+        title: initialTitle,
         icon: '',
         cover: { type: 'none', value: '', focalY: 50 },
       });
       setTreeNodes(tree.nodes);
       setActivePage(page);
-      const url = new URL(window.location.href);
-      url.searchParams.set('page', page.id);
-      window.history.replaceState(null, '', url.toString());
+      if (openInNew) {
+        openNewTab(page.id);
+      } else {
+        navigateInActiveTab(page.id);
+      }
     } catch (err) {
       console.error('Create page failed:', err);
     }
@@ -262,7 +641,7 @@ export const WorkspaceApp: React.FC = () => {
     try {
       const { page, tree } = await storage.duplicatePage(pageId);
       setTreeNodes(tree.nodes);
-      setActivePage(page);
+      navigateInActiveTab(page.id);
       showToast(`Duplicated "${page.title || 'Untitled'}"`);
     } catch (err) {
       console.error('Duplicate page failed:', err);
@@ -288,15 +667,28 @@ export const WorkspaceApp: React.FC = () => {
       const { tree } = await storage.trashPage(pageId);
       setTreeNodes(tree.nodes);
 
-      const remaining = tree.nodes.filter((n) => !n.isTrashed);
-      if (activePage && !remaining.some((n) => n.id === activePage.id)) {
-        if (remaining[0]) {
-          await loadAndSelectPage(remaining[0].id);
-        } else {
-          setActivePage(null);
-        }
-      }
-      showToast('Moved page to Trash');
+      const validIds = new Set(
+        tree.nodes.filter((n) => !n.isTrashed).map((n) => n.id)
+      );
+      const fallbackTarget: TabViewTarget =
+        tree.nodes.find((n) => !n.isTrashed)?.id ?? '__NEW__';
+
+      const updatedTabs = tabsRef.current.map((t) =>
+        t.target !== '__NEW__' &&
+        t.target !== '__HOME__' &&
+        !validIds.has(t.target)
+          ? {
+              ...t,
+              target: fallbackTarget,
+              history: [fallbackTarget],
+              historyIndex: 0,
+              scrollTop: 0,
+            }
+          : t
+      );
+      setTabs(updatedTabs);
+      scheduleTabPersistence(updatedTabs, activeTabIdRef.current);
+      showToast('Moved to Trash');
     } catch (err) {
       console.error('Trash page failed:', err);
     }
@@ -306,10 +698,10 @@ export const WorkspaceApp: React.FC = () => {
     try {
       const { tree } = await storage.restorePage(pageId);
       setTreeNodes(tree.nodes);
-      if (!activePage) {
-        await loadAndSelectPage(pageId);
+      if (activeTab?.target === '__NEW__') {
+        navigateInActiveTab(pageId);
       }
-      showToast('Restored page from Trash');
+      showToast('Restored page');
     } catch (err) {
       console.error('Restore failed:', err);
     }
@@ -380,23 +772,26 @@ export const WorkspaceApp: React.FC = () => {
         activePageId: activePage?.id ?? null,
         isPrintMode: false,
         forceExpandAll: false,
-        onNavigatePage: (id) => {
-          void loadAndSelectPage(id);
+        onNavigatePage: (id, options) => {
+          handleNavigateTarget(id, options);
         },
         onOpenLightbox: (src, caption) => {
           setLightbox({ src, caption });
         },
       }}
     >
-      <div className="min-h-screen bg-canvas text-textPrimary flex">
+      <div className="h-screen overflow-hidden bg-canvas text-textPrimary flex">
         {!focusMode && (
           <Sidebar
             collapsed={sidebarCollapsed}
             treeNodes={treeNodes}
             activePageId={activePage?.id ?? null}
-            onCollapse={() => setSidebarCollapsed(true)}
-            onSelectPage={(id) => {
-              void loadAndSelectPage(id);
+            onCollapse={() => {
+              setSidebarCollapsed(true);
+              void storage.updateMeta({ sidebarCollapsed: true });
+            }}
+            onSelectPage={(id, options) => {
+              handleNavigateTarget(id, options);
             }}
             onCreatePage={(parentId) => {
               void handleCreatePage(parentId);
@@ -433,115 +828,149 @@ export const WorkspaceApp: React.FC = () => {
           />
         )}
 
-        <div className="flex-1 min-w-0 flex flex-col min-h-screen">
-          <TopBar
-            activePageId={activePage?.id ?? null}
-            treeNodes={treeNodes}
-            sidebarCollapsed={sidebarCollapsed}
-            focusMode={focusMode}
-            theme={theme}
-            saveStatus={saveStatus}
-            exportingPdf={exportingPdf}
-            onToggleSidebar={() => setSidebarCollapsed((prev) => !prev)}
-            onToggleFocusMode={() => setFocusMode((prev) => !prev)}
-            onToggleTheme={handleToggleTheme}
-            onNavigatePage={(id) => {
-              void loadAndSelectPage(id);
-            }}
-            onOpenSearch={() => setSearchOpen(true)}
-            onExportPdf={() => {
-              void handleExportPdf();
-            }}
-            onExportMarkdown={() => {
-              void handleExportMarkdown();
-            }}
-          />
+        <div className="flex-1 min-w-0 flex flex-col h-screen overflow-hidden">
+          {!focusMode && (
+            <TabBar
+              tabs={tabs}
+              activeTabId={activeTab?.id ?? null}
+              treeNodes={treeNodes}
+              sidebarCollapsed={sidebarCollapsed}
+              onExpandSidebar={() => {
+                setSidebarCollapsed(false);
+                void storage.updateMeta({ sidebarCollapsed: false });
+              }}
+              onSelectTab={selectTab}
+              onCloseTab={closeTab}
+              onNewTab={() => openNewTab('__NEW__')}
+              onReorderTabs={reorderTabs}
+            />
+          )}
 
-          {activePage ? (
-            <main className="flex-1 pb-32">
-              <PageHeader
-                title={activePage.title}
-                icon={activePage.icon}
-                cover={activePage.cover}
-                onChangeTitle={(nextTitle) => {
-                  setActivePage((prev) =>
-                    prev ? { ...prev, title: nextTitle } : prev
-                  );
-                  setTreeNodes((prev) =>
-                    prev.map((n) =>
-                      n.id === activePage.id ? { ...n, title: nextTitle } : n
-                    )
-                  );
-                  document.title = `${nextTitle || 'Untitled'} — NoteForge Local`;
-                  scheduleDebouncedSave(activePage.id, { title: nextTitle });
-                }}
-                onChangeIcon={(nextIcon) => {
-                  setActivePage((prev) =>
-                    prev ? { ...prev, icon: nextIcon } : prev
-                  );
-                  setTreeNodes((prev) =>
-                    prev.map((n) =>
-                      n.id === activePage.id ? { ...n, icon: nextIcon } : n
-                    )
-                  );
-                  scheduleDebouncedSave(activePage.id, { icon: nextIcon });
-                }}
-                onChangeCover={(nextCover) => {
-                  setActivePage((prev) =>
-                    prev ? { ...prev, cover: nextCover } : prev
-                  );
-                  setTreeNodes((prev) =>
-                    prev.map((n) =>
-                      n.id === activePage.id ? { ...n, cover: nextCover } : n
-                    )
-                  );
-                  scheduleDebouncedSave(activePage.id, { cover: nextCover });
-                }}
-                onEnterToEditor={() => {
-                  editorFocusRef.current?.focusStart();
+          {activeTab?.target !== '__NEW__' && activeTab?.target !== '__HOME__' && (
+            <TopBar
+              activePageId={activePage?.id ?? null}
+              treeNodes={treeNodes}
+              sidebarCollapsed={false}
+              focusMode={focusMode}
+              theme={theme}
+              saveStatus={saveStatus}
+              exportingPdf={exportingPdf}
+              onToggleSidebar={() => {
+                setSidebarCollapsed((prev) => {
+                  const next = !prev;
+                  void storage.updateMeta({ sidebarCollapsed: next });
+                  return next;
+                });
+              }}
+              onToggleFocusMode={() => setFocusMode((prev) => !prev)}
+              onToggleTheme={handleToggleTheme}
+              onNavigatePage={(id) => handleNavigateTarget(id)}
+              onOpenSearch={() => setSearchOpen(true)}
+              onExportPdf={() => {
+                void handleExportPdf();
+              }}
+              onExportMarkdown={() => {
+                void handleExportMarkdown();
+              }}
+            />
+          )}
+
+          <div
+            ref={mainScrollRef}
+            className="flex-1 overflow-y-auto flex flex-col"
+          >
+            {activeTab?.target === '__NEW__' ? (
+              <NewTabPicker
+                treeNodes={treeNodes}
+                onOpenPage={(pageId) => navigateInActiveTab(pageId)}
+                onCreatePage={(initialTitle) => {
+                  void handleCreatePage(null, initialTitle || '');
                 }}
               />
-
-              <div className="max-w-4xl mx-auto px-6 sm:px-14">
-                <NoteEditor
-                  pageId={activePage.id}
-                  initialContent={activePage.content}
-                  treeNodes={treeNodes}
-                  editorRefOut={editorFocusRef}
-                  onContentChange={(nextDoc) => {
+            ) : activePage ? (
+              <main className="flex-1 pb-32">
+                <PageHeader
+                  title={activePage.title}
+                  icon={activePage.icon}
+                  cover={activePage.cover}
+                  onChangeTitle={(nextTitle) => {
                     setActivePage((prev) =>
-                      prev ? { ...prev, content: nextDoc } : prev
+                      prev ? { ...prev, title: nextTitle } : prev
                     );
-                    scheduleDebouncedSave(activePage.id, { content: nextDoc });
+                    setTreeNodes((prev) =>
+                      prev.map((n) =>
+                        n.id === activePage.id ? { ...n, title: nextTitle } : n
+                      )
+                    );
+                    document.title = nextTitle.trim() || 'Untitled';
+                    scheduleDebouncedSave(activePage.id, { title: nextTitle });
+                  }}
+                  onChangeIcon={(nextIcon) => {
+                    setActivePage((prev) =>
+                      prev ? { ...prev, icon: nextIcon } : prev
+                    );
+                    setTreeNodes((prev) =>
+                      prev.map((n) =>
+                        n.id === activePage.id ? { ...n, icon: nextIcon } : n
+                      )
+                    );
+                    scheduleDebouncedSave(activePage.id, { icon: nextIcon });
+                  }}
+                  onChangeCover={(nextCover) => {
+                    setActivePage((prev) =>
+                      prev ? { ...prev, cover: nextCover } : prev
+                    );
+                    setTreeNodes((prev) =>
+                      prev.map((n) =>
+                        n.id === activePage.id ? { ...n, cover: nextCover } : n
+                      )
+                    );
+                    scheduleDebouncedSave(activePage.id, { cover: nextCover });
+                  }}
+                  onEnterToEditor={() => {
+                    editorFocusRef.current?.focusStart();
                   }}
                 />
+
+                <div className="max-w-[720px] mx-auto px-6 sm:px-12">
+                  <NoteEditor
+                    pageId={activePage.id}
+                    initialContent={activePage.content}
+                    treeNodes={treeNodes}
+                    editorRefOut={editorFocusRef}
+                    onContentChange={(nextDoc) => {
+                      setActivePage((prev) =>
+                        prev ? { ...prev, content: nextDoc } : prev
+                      );
+                      scheduleDebouncedSave(activePage.id, { content: nextDoc });
+                    }}
+                  />
+                </div>
+              </main>
+            ) : (
+              <div className="flex-1 flex flex-col items-center justify-center p-12 text-center">
+                <p className="text-sm text-textSecondary mb-3">No page open</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void handleCreatePage(null);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-hover hover:bg-borderSubtle text-textPrimary text-xs font-medium transition"
+                >
+                  <FilePlus2 className="w-3.5 h-3.5 text-textSecondary" />
+                  <span>+ New page</span>
+                </button>
               </div>
-            </main>
-          ) : (
-            <div className="flex-1 flex flex-col items-center justify-center p-12 text-center">
-              <p className="text-sm text-textSecondary mb-3">
-                No page open
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  void handleCreatePage(null);
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-hover hover:bg-borderSubtle text-textPrimary text-xs font-medium transition"
-              >
-                <FilePlus2 className="w-3.5 h-3.5 text-textSecondary" />
-                <span>+ New page</span>
-              </button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
 
-        {/* Ctrl+K Search & Command Palette */}
+        {/* Search Modal */}
         <CommandSearchModal
           open={searchOpen}
           onClose={() => setSearchOpen(false)}
           onSelectPage={(id) => {
-            void loadAndSelectPage(id);
+            handleNavigateTarget(id);
           }}
           onCreateRootPage={() => {
             void handleCreatePage(null);
@@ -559,17 +988,16 @@ export const WorkspaceApp: React.FC = () => {
           }}
         />
 
-        {/* Full-Screen Image Lightbox Zoom */}
+        {/* Lightbox */}
         <ImageLightboxModal
           src={lightbox.src}
           caption={lightbox.caption}
           onClose={() => setLightbox({ src: null })}
         />
 
-        {/* Subtle Toast Notification */}
+        {/* Subtle Toast */}
         {toastMessage && (
-          <div className="no-print fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-elevated border border-borderStrong shadow-2xl text-xs font-medium text-textPrimary flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-accent" />
+          <div className="no-print fixed bottom-4 right-4 z-50 px-3.5 py-2 rounded-lg notion-popover text-xs text-textPrimary flex items-center gap-2">
             <span>{toastMessage}</span>
           </div>
         )}

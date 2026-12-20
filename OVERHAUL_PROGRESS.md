@@ -11,7 +11,7 @@
 - [x] **Milestone 1 — Purge Hardcoded Demo Notes & AI-Slop Visuals** — Removed `seedWorkspace.ts` & tracked `workspace_data/`, initialized blank `Untitled` workspace, replaced checkboxes & MathBlock borders, purged SaaS/neon UI badges across `Sidebar.tsx`, `TopBar.tsx`, `CommandSearchModal.tsx`, `App.tsx`.
 - [x] **Milestone 2 — Notion Design System & Theme Engine** — Added 3-theme CSS variables (`dark` `#191919`, `light` `#FFFFFF`, `oled` `#000000`), Notion 10-color text/highlight/block palette tokens, `720px`/full-width/small-text typography helpers, and matte cover presets in `src/index.css`, `tailwind.config.js`, `shared/types.ts`, and `src/theme/themeEngine.ts`.
 - [x] **Milestone 3 — Dual-Mode `StorageAdapter` (Local Disk + IndexedDB)** — Built `src/storage/` (`types.ts`, `localDiskAdapter.ts`, `indexedDbAdapter.ts`, `index.ts`) with automatic localhost health probe + IndexedDB `idb` Blob fallback, workspace JSON export/import/reset, upgraded `server/storage.ts` & `server/routes/api.ts`, and removed legacy `src/api/`.
-- [ ] **Milestone 4 — Real Window-Style Tab Bar & History Navigation**
+- [x] **Milestone 4 — Real Window-Style Tab Bar & History Navigation** — Built `TabBar.tsx` and `NewTabPicker.tsx`, added drag-to-reorder tabs, middle-click & `Ctrl/Cmd+Click` open-in-new-tab, `Ctrl+T`/`Ctrl+Shift+T`/`Ctrl+W`/`Ctrl+1..9` shortcuts, per-tab Back/Forward history (`Alt+Left/Right`, `Ctrl+[/]`), scroll position restoration, and tab session persistence.
 - [ ] **Milestone 5 — Collapsible Sidebar, Quick Find (`Ctrl+P`/`Ctrl+K`), Settings & Trash**
 - [ ] **Milestone 6 — Slim Page Top Bar & Clean Page Header**
 - [ ] **Milestone 7 — Build, Verify & GitHub Pages Check**

@@ -6,7 +6,7 @@ export interface WorkspaceContextValue {
   activePageId: string | null;
   isPrintMode: boolean;
   forceExpandAll: boolean;
-  onNavigatePage: (pageId: string) => void;
+  onNavigatePage: (pageId: string, options?: { newTab?: boolean }) => void;
   onOpenLightbox: (src: string, caption?: string) => void;
 }
 

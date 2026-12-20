@@ -22,7 +22,7 @@ export const Sidebar: React.FC<{
   treeNodes: TreeNodeMeta[];
   activePageId: string | null;
   onCollapse: () => void;
-  onSelectPage: (pageId: string) => void;
+  onSelectPage: (pageId: string, options?: { newTab?: boolean }) => void;
   onCreatePage: (parentId: string | null) => void;
   onRenamePage: (pageId: string, newTitle: string) => void;
   onDuplicatePage: (pageId: string) => void;
@@ -235,8 +235,16 @@ export const Sidebar: React.FC<{
               handleDropOnNode(e, node, dropTarget.zone);
             }
           }}
-          onClick={() => {
-            if (!isRenaming) onSelectPage(node.id);
+          onClick={(e) => {
+            if (!isRenaming) {
+              onSelectPage(node.id, { newTab: e.ctrlKey || e.metaKey });
+            }
+          }}
+          onAuxClick={(e) => {
+            if (e.button === 1 && !isRenaming) {
+              e.preventDefault();
+              onSelectPage(node.id, { newTab: true });
+            }
           }}
           style={{ paddingLeft: `${depth * 14 + 8}px` }}
           className={`group/row relative flex items-center gap-1 pr-1.5 py-1.5 rounded-lg text-xs cursor-pointer transition ${
