@@ -1,15 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Archive,
   ChevronRight,
   Copy,
-  FileDown,
+  ExternalLink,
+  FolderInput,
+  Home,
   MoreHorizontal,
   PanelLeftClose,
   Pencil,
   Plus,
-  RotateCcw,
   Search,
+  Settings,
+  Star,
+  StarOff,
   Trash2,
 } from 'lucide-react';
 import type { TreeNodeMeta } from '../../../shared/types';
@@ -19,42 +22,54 @@ type DropZonePosition = 'before' | 'inside' | 'after';
 
 export const Sidebar: React.FC<{
   collapsed: boolean;
+  workspaceName: string;
   treeNodes: TreeNodeMeta[];
-  activePageId: string | null;
+  activeTarget: string | null;
   onCollapse: () => void;
+  onRenameWorkspace: (name: string) => void;
+  onSelectHome: (options?: { newTab?: boolean }) => void;
   onSelectPage: (pageId: string, options?: { newTab?: boolean }) => void;
   onCreatePage: (parentId: string | null) => void;
   onRenamePage: (pageId: string, newTitle: string) => void;
+  onToggleFavorite: (pageId: string, nextFavorite: boolean) => void;
   onDuplicatePage: (pageId: string) => void;
-  onExportPdfPage: (pageId: string, title: string) => void;
-  onMovePage: (pageId: string, newParentId: string | null, newIndex: number) => void;
+  onOpenMoveToModal: (pageId: string) => void;
+  onMovePage: (
+    pageId: string,
+    newParentId: string | null,
+    newIndex: number
+  ) => void;
   onTrashPage: (pageId: string) => void;
-  onRestorePage: (pageId: string) => void;
-  onPermanentDeletePage: (pageId: string) => void;
-  onEmptyTrash: () => void;
   onOpenSearch: () => void;
-  onDownloadBackup: () => void;
+  onOpenSettings: () => void;
+  onOpenTrash: () => void;
 }> = ({
   collapsed,
+  workspaceName,
   treeNodes,
-  activePageId,
+  activeTarget,
   onCollapse,
+  onRenameWorkspace,
+  onSelectHome,
   onSelectPage,
   onCreatePage,
   onRenamePage,
+  onToggleFavorite,
   onDuplicatePage,
-  onExportPdfPage,
+  onOpenMoveToModal,
   onMovePage,
   onTrashPage,
-  onRestorePage,
-  onPermanentDeletePage,
-  onEmptyTrash,
   onOpenSearch,
-  onDownloadBackup,
+  onOpenSettings,
+  onOpenTrash,
 }) => {
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
-  const [contextMenuId, setContextMenuId] = useState<string | null>(null);
-  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [editingWorkspaceName, setEditingWorkspaceName] = useState(false);
+  const [workspaceDraft, setWorkspaceDraft] = useState(workspaceName);
+
+  // menuKey distinguishes 'fav:<id>' vs 'tree:<id>' so menus don't collide
+  const [contextMenuKey, setContextMenuKey] = useState<string | null>(null);
+  const [renamingKey, setRenamingKey] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
 
   const [draggingId, setDraggingId] = useState<string | null>(null);
@@ -63,24 +78,28 @@ export const Sidebar: React.FC<{
     zone: DropZonePosition;
   } | null>(null);
 
-  const [trashOpen, setTrashOpen] = useState(false);
-  const [trashFilter, setTrashFilter] = useState('');
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-  const [confirmEmptyTrash, setConfirmEmptyTrash] = useState(false);
-
   const contextMenuRef = useRef<HTMLDivElement>(null);
-  const trashDrawerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setWorkspaceDraft(workspaceName);
+  }, [workspaceName]);
 
   const activeNodes = useMemo(
     () => treeNodes.filter((n) => !n.isTrashed),
     [treeNodes]
   );
-  const trashedNodes = useMemo(
-    () =>
-      treeNodes
-        .filter((n) => n.isTrashed)
-        .sort((a, b) => (b.trashedAt || '').localeCompare(a.trashedAt || '')),
+
+  const trashedCount = useMemo(
+    () => treeNodes.filter((n) => n.isTrashed).length,
     [treeNodes]
+  );
+
+  const favoriteNodes = useMemo(
+    () =>
+      activeNodes
+        .filter((n) => n.isFavorite)
+        .sort((a, b) => a.order - b.order),
+    [activeNodes]
   );
 
   const childrenByParent = useMemo(() => {
@@ -97,12 +116,12 @@ export const Sidebar: React.FC<{
     return map;
   }, [activeNodes]);
 
-  // Auto-expand ancestor chain of activePageId
+  // Auto-expand ancestors of active page
   useEffect(() => {
-    if (!activePageId) return;
+    if (!activeTarget || activeTarget.startsWith('__')) return;
     const nodeMap = new Map(activeNodes.map((n) => [n.id, n]));
     const updates: Record<string, boolean> = {};
-    let cursor = nodeMap.get(activePageId)?.parentId ?? null;
+    let cursor = nodeMap.get(activeTarget)?.parentId ?? null;
     let guard = 0;
     while (cursor && guard < 20) {
       updates[cursor] = true;
@@ -112,37 +131,21 @@ export const Sidebar: React.FC<{
     if (Object.keys(updates).length > 0) {
       setExpandedIds((prev) => ({ ...prev, ...updates }));
     }
-  }, [activePageId, activeNodes]);
+  }, [activeTarget, activeNodes]);
 
   useEffect(() => {
-    if (!contextMenuId) return;
+    if (!contextMenuKey) return;
     const onOutside = (e: MouseEvent) => {
       if (
         contextMenuRef.current &&
         !contextMenuRef.current.contains(e.target as Node)
       ) {
-        setContextMenuId(null);
+        setContextMenuKey(null);
       }
     };
     document.addEventListener('mousedown', onOutside);
     return () => document.removeEventListener('mousedown', onOutside);
-  }, [contextMenuId]);
-
-  useEffect(() => {
-    if (!trashOpen) return;
-    const onOutside = (e: MouseEvent) => {
-      if (
-        trashDrawerRef.current &&
-        !trashDrawerRef.current.contains(e.target as Node)
-      ) {
-        setTrashOpen(false);
-        setConfirmDeleteId(null);
-        setConfirmEmptyTrash(false);
-      }
-    };
-    document.addEventListener('mousedown', onOutside);
-    return () => document.removeEventListener('mousedown', onOutside);
-  }, [trashOpen]);
+  }, [contextMenuKey]);
 
   const isDescendant = (sourceId: string, candidateId: string): boolean => {
     if (sourceId === candidateId) return true;
@@ -157,10 +160,15 @@ export const Sidebar: React.FC<{
     return false;
   };
 
-  const commitRename = (pageId: string) => {
-    const clean = renameDraft.trim() || 'Untitled';
-    onRenamePage(pageId, clean);
-    setRenamingId(null);
+  const commitWorkspaceRename = () => {
+    const clean = workspaceDraft.trim() || 'My Workspace';
+    onRenameWorkspace(clean);
+    setEditingWorkspaceName(false);
+  };
+
+  const commitPageRename = (pageId: string) => {
+    onRenamePage(pageId, renameDraft.trim());
+    setRenamingKey(null);
   };
 
   const handleDropOnNode = (
@@ -194,19 +202,131 @@ export const Sidebar: React.FC<{
     onMovePage(sourceId, parentId, insertIndex);
   };
 
-  const renderTreeItem = (node: TreeNodeMeta, depth: number): React.ReactNode => {
-    const children = childrenByParent.get(node.id) ?? [];
-    const hasChildren = children.length > 0;
-    const isExpanded = Boolean(expandedIds[node.id]);
-    const isActive = activePageId === node.id;
-    const isRenaming = renamingId === node.id;
-    const isDropHere = dropTarget?.id === node.id ? dropTarget.zone : null;
+  const renderContextMenu = (
+    node: TreeNodeMeta,
+    menuKey: string
+  ): React.ReactNode => {
+    if (contextMenuKey !== menuKey) return null;
+    const isFav = Boolean(node.isFavorite);
 
     return (
-      <div key={node.id} className="select-none">
+      <div
+        ref={contextMenuRef}
+        onClick={(e) => e.stopPropagation()}
+        className="absolute left-0 top-full mt-1 z-50 w-48 rounded-lg notion-popover p-1 text-xs font-normal text-textPrimary"
+      >
+        <button
+          type="button"
+          onClick={() => {
+            setContextMenuKey(null);
+            onToggleFavorite(node.id, !isFav);
+          }}
+          className="w-full flex items-center gap-2 px-2 py-1.5 rounded hover:bg-hover text-left transition"
+        >
+          {isFav ? (
+            <>
+              <StarOff className="w-3.5 h-3.5 text-textMuted" />
+              <span>Remove from Favorites</span>
+            </>
+          ) : (
+            <>
+              <Star className="w-3.5 h-3.5 text-textMuted" />
+              <span>Add to Favorites</span>
+            </>
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setContextMenuKey(null);
+            onSelectPage(node.id, { newTab: true });
+          }}
+          className="w-full flex items-center gap-2 px-2 py-1.5 rounded hover:bg-hover text-left transition"
+        >
+          <ExternalLink className="w-3.5 h-3.5 text-textMuted" />
+          <span>Open in new tab</span>
+        </button>
+
+        <div className="my-1 border-t border-borderSubtle" />
+
+        <button
+          type="button"
+          onClick={() => {
+            setContextMenuKey(null);
+            setRenameDraft(node.title || '');
+            setRenamingKey(menuKey);
+          }}
+          className="w-full flex items-center gap-2 px-2 py-1.5 rounded hover:bg-hover text-left transition"
+        >
+          <Pencil className="w-3.5 h-3.5 text-textMuted" />
+          <span>Rename</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setContextMenuKey(null);
+            onDuplicatePage(node.id);
+          }}
+          className="w-full flex items-center gap-2 px-2 py-1.5 rounded hover:bg-hover text-left transition"
+        >
+          <Copy className="w-3.5 h-3.5 text-textMuted" />
+          <span>Duplicate</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setContextMenuKey(null);
+            onOpenMoveToModal(node.id);
+          }}
+          className="w-full flex items-center gap-2 px-2 py-1.5 rounded hover:bg-hover text-left transition"
+        >
+          <FolderInput className="w-3.5 h-3.5 text-textMuted" />
+          <span>Move to...</span>
+        </button>
+
+        <div className="my-1 border-t border-borderSubtle" />
+
+        <button
+          type="button"
+          onClick={() => {
+            setContextMenuKey(null);
+            onTrashPage(node.id);
+          }}
+          className="w-full flex items-center gap-2 px-2 py-1.5 rounded hover:bg-hover text-red-400 text-left transition"
+        >
+          <Trash2 className="w-3.5 h-3.5" />
+          <span>Delete</span>
+        </button>
+      </div>
+    );
+  };
+
+  const renderTreeItem = (
+    node: TreeNodeMeta,
+    depth: number,
+    sectionPrefix: 'tree' | 'fav'
+  ): React.ReactNode => {
+    const children =
+      sectionPrefix === 'tree' ? childrenByParent.get(node.id) ?? [] : [];
+    const hasChildren = children.length > 0;
+    const isExpanded = Boolean(expandedIds[node.id]);
+    const isActive = activeTarget === node.id;
+    const rowKey = `${sectionPrefix}:${node.id}`;
+    const isRenaming = renamingKey === rowKey;
+    const isDropHere =
+      sectionPrefix === 'tree' && dropTarget?.id === node.id
+        ? dropTarget.zone
+        : null;
+
+    return (
+      <div key={rowKey} className="select-none">
         <div
-          draggable={!isRenaming}
+          draggable={sectionPrefix === 'tree' && !isRenaming}
           onDragStart={(e) => {
+            if (sectionPrefix !== 'tree') return;
             setDraggingId(node.id);
             e.dataTransfer.setData('text/plain', node.id);
             e.dataTransfer.effectAllowed = 'move';
@@ -216,6 +336,7 @@ export const Sidebar: React.FC<{
             setDropTarget(null);
           }}
           onDragOver={(e) => {
+            if (sectionPrefix !== 'tree') return;
             e.preventDefault();
             e.stopPropagation();
             if (!draggingId || isDescendant(draggingId, node.id)) return;
@@ -231,7 +352,7 @@ export const Sidebar: React.FC<{
             }
           }}
           onDrop={(e) => {
-            if (dropTarget?.id === node.id) {
+            if (sectionPrefix === 'tree' && dropTarget?.id === node.id) {
               handleDropOnNode(e, node, dropTarget.zone);
             }
           }}
@@ -246,183 +367,125 @@ export const Sidebar: React.FC<{
               onSelectPage(node.id, { newTab: true });
             }
           }}
-          style={{ paddingLeft: `${depth * 14 + 8}px` }}
-          className={`group/row relative flex items-center gap-1 pr-1.5 py-1.5 rounded-lg text-xs cursor-pointer transition ${
+          style={{ paddingLeft: `${depth * 12 + 6}px` }}
+          className={`group/row relative flex items-center gap-1 pr-1.5 py-[5px] rounded-md text-[13px] cursor-pointer transition ${
             isActive
               ? 'bg-hover text-textPrimary font-medium'
-              : 'text-textSecondary hover:bg-hover/65 hover:text-textPrimary'
+              : 'text-textSecondary hover:bg-hover/70 hover:text-textPrimary'
           } ${
             isDropHere === 'inside'
-              ? 'ring-1 ring-accent bg-accent/15'
+              ? 'bg-accent/15 ring-1 ring-accent'
               : ''
           }`}
         >
           {isDropHere === 'before' && (
-            <div className="absolute left-2 right-2 top-0 h-0.5 bg-accent rounded-full" />
+            <div className="absolute left-1.5 right-1.5 -top-[1px] h-[2px] bg-accent rounded-full pointer-events-none" />
           )}
           {isDropHere === 'after' && (
-            <div className="absolute left-2 right-2 bottom-0 h-0.5 bg-accent rounded-full" />
+            <div className="absolute left-1.5 right-1.5 -bottom-[1px] h-[2px] bg-accent rounded-full pointer-events-none" />
           )}
 
-          {/* Expand / Collapse Chevron */}
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              setExpandedIds((prev) => ({
-                ...prev,
-                [node.id]: !prev[node.id],
-              }));
-            }}
-            className={`w-4 h-4 rounded flex items-center justify-center hover:bg-borderSubtle/60 transition shrink-0 ${
-              hasChildren ? 'opacity-100' : 'opacity-0 group-hover/row:opacity-40'
-            }`}
-          >
-            <ChevronRight
-              className={`w-3.5 h-3.5 transition-transform duration-150 ${
-                isExpanded && hasChildren ? 'rotate-90' : ''
-              }`}
-            />
-          </button>
+          {sectionPrefix === 'tree' ? (
+            <button
+              type="button"
+              aria-label={isExpanded ? 'Collapse' : 'Expand'}
+              onClick={(e) => {
+                e.stopPropagation();
+                setExpandedIds((prev) => ({
+                  ...prev,
+                  [node.id]: !prev[node.id],
+                }));
+              }}
+              className="w-4 h-4 rounded flex items-center justify-center text-textMuted hover:text-textPrimary hover:bg-active/60 transition shrink-0"
+            >
+              <ChevronRight
+                className={`w-3 h-3 transition-transform duration-150 ${
+                  hasChildren ? 'opacity-100' : 'opacity-0 group-hover/row:opacity-45'
+                } ${isExpanded && hasChildren ? 'rotate-90' : ''}`}
+              />
+            </button>
+          ) : (
+            <span className="w-1.5 shrink-0" />
+          )}
 
-          {/* Icon */}
           <PageIconView
             icon={node.icon}
             size="sm"
-            className={isActive ? 'text-accent' : 'text-textSecondary'}
+            className={isActive ? 'text-textPrimary' : 'text-textMuted'}
           />
 
-          {/* Title or Inline Rename Input */}
           {isRenaming ? (
             <input
               type="text"
               value={renameDraft}
               autoFocus
+              placeholder="Untitled"
               onClick={(e) => e.stopPropagation()}
               onChange={(e) => setRenameDraft(e.target.value)}
-              onBlur={() => commitRename(node.id)}
+              onBlur={() => commitPageRename(node.id)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   e.preventDefault();
-                  commitRename(node.id);
+                  commitPageRename(node.id);
                 } else if (e.key === 'Escape') {
-                  setRenamingId(null);
+                  setRenamingKey(null);
                 }
               }}
-              className="flex-1 min-w-0 px-1.5 py-0.5 rounded bg-canvas border border-accent text-xs text-textPrimary focus:outline-none"
+              className="flex-1 min-w-0 ml-1 px-1.5 py-0.5 rounded bg-canvas border border-accent text-xs text-textPrimary focus:outline-none"
             />
           ) : (
             <span className="flex-1 truncate ml-1">
-              {node.title || 'Untitled'}
+              {node.title?.trim() || 'Untitled'}
             </span>
           )}
 
-          {/* Hover Quick Actions: '⋮' menu & '+' sub-page */}
           {!isRenaming && (
             <div
               className={`flex items-center gap-0.5 shrink-0 transition-opacity ${
-                contextMenuId === node.id
+                contextMenuKey === rowKey
                   ? 'opacity-100'
                   : 'opacity-0 group-hover/row:opacity-100'
               }`}
             >
-              <div
-                className="relative"
-                ref={contextMenuId === node.id ? contextMenuRef : undefined}
-              >
+              <div className="relative">
                 <button
                   type="button"
-                  title="Page options"
+                  title="More actions"
                   onClick={(e) => {
                     e.stopPropagation();
-                    setContextMenuId((prev) =>
-                      prev === node.id ? null : node.id
+                    setContextMenuKey((prev) =>
+                      prev === rowKey ? null : rowKey
                     );
                   }}
-                  className="p-1 rounded hover:bg-borderSubtle/70 text-textMuted hover:text-textPrimary"
+                  className="p-0.5 rounded hover:bg-active text-textMuted hover:text-textPrimary transition"
                 >
                   <MoreHorizontal className="w-3.5 h-3.5" />
                 </button>
 
-                {contextMenuId === node.id && (
-                  <div
-                    onClick={(e) => e.stopPropagation()}
-                    className="absolute left-0 top-full mt-1 z-50 w-44 rounded-xl bg-elevated border border-borderStrong shadow-2xl p-1 text-xs font-normal"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setContextMenuId(null);
-                        setRenameDraft(node.title || '');
-                        setRenamingId(node.id);
-                      }}
-                      className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-textPrimary hover:bg-hover transition"
-                    >
-                      <Pencil className="w-3.5 h-3.5 text-textSecondary" />
-                      <span>Rename</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setContextMenuId(null);
-                        onDuplicatePage(node.id);
-                      }}
-                      className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-textPrimary hover:bg-hover transition"
-                    >
-                      <Copy className="w-3.5 h-3.5 text-textSecondary" />
-                      <span>Duplicate Page</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setContextMenuId(null);
-                        onExportPdfPage(node.id, node.title || 'Untitled');
-                      }}
-                      className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-textPrimary hover:bg-hover transition"
-                    >
-                      <FileDown className="w-3.5 h-3.5 text-textSecondary" />
-                      <span>Export PDF</span>
-                    </button>
-
-                    <div className="my-1 border-t border-borderSubtle" />
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setContextMenuId(null);
-                        onTrashPage(node.id);
-                      }}
-                      className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-rose-400 hover:bg-rose-500/15 transition"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>Move to Trash</span>
-                    </button>
-                  </div>
-                )}
+                {renderContextMenu(node, rowKey)}
               </div>
 
-              <button
-                type="button"
-                title="Create nested sub-page"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setExpandedIds((prev) => ({ ...prev, [node.id]: true }));
-                  onCreatePage(node.id);
-                }}
-                className="p-1 rounded hover:bg-borderSubtle/70 text-textMuted hover:text-textPrimary"
-              >
-                <Plus className="w-3.5 h-3.5" />
-              </button>
+              {sectionPrefix === 'tree' && (
+                <button
+                  type="button"
+                  title="Add a page inside"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setExpandedIds((prev) => ({ ...prev, [node.id]: true }));
+                    onCreatePage(node.id);
+                  }}
+                  className="p-0.5 rounded hover:bg-active text-textMuted hover:text-textPrimary transition"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
           )}
         </div>
 
-        {/* Recursive Children */}
-        {isExpanded && hasChildren && (
+        {sectionPrefix === 'tree' && isExpanded && hasChildren && (
           <div className="mt-0.5">
-            {children.map((child) => renderTreeItem(child, depth + 1))}
+            {children.map((child) => renderTreeItem(child, depth + 1, 'tree'))}
           </div>
         )}
       </div>
@@ -432,62 +495,92 @@ export const Sidebar: React.FC<{
   if (collapsed) return null;
 
   const rootNodes = childrenByParent.get(null) ?? [];
-  const filteredTrash = trashedNodes.filter(
-    (t) =>
-      !trashFilter.trim() ||
-      (t.title || 'Untitled')
-        .toLowerCase()
-        .includes(trashFilter.trim().toLowerCase())
-  );
+  const initialLetter = (workspaceName.trim()[0] || 'M').toUpperCase();
 
   return (
-    <aside className="no-print relative w-64 shrink-0 h-screen sticky top-0 bg-sidebar border-r border-borderSubtle flex flex-col select-none z-30">
-      {/* Workspace Header */}
-      <div className="h-11 px-3 flex items-center justify-between">
-        <div className="flex items-center gap-2 min-w-0">
-          <div className="w-5 h-5 rounded bg-hover border border-borderSubtle flex items-center justify-center text-textSecondary text-[11px] font-medium shrink-0">
-            M
+    <aside className="no-print w-60 shrink-0 h-screen bg-sidebar border-r border-borderSubtle flex flex-col select-none z-30">
+      {/* Top: Workspace Icon + Editable Workspace Name + Collapse Button */}
+      <div className="group/ws h-11 px-2.5 flex items-center justify-between gap-1 shrink-0">
+        <div className="flex items-center gap-2 min-w-0 flex-1 px-1 py-1 rounded-md hover:bg-hover transition">
+          <div className="w-5 h-5 rounded bg-hover border border-borderSubtle flex items-center justify-center text-[11px] font-semibold text-textSecondary shrink-0">
+            {initialLetter}
           </div>
-          <span className="text-sm font-medium text-textPrimary truncate">
-            My Workspace
-          </span>
+
+          {editingWorkspaceName ? (
+            <input
+              type="text"
+              value={workspaceDraft}
+              autoFocus
+              onChange={(e) => setWorkspaceDraft(e.target.value)}
+              onBlur={commitWorkspaceRename}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  commitWorkspaceRename();
+                } else if (e.key === 'Escape') {
+                  setWorkspaceDraft(workspaceName);
+                  setEditingWorkspaceName(false);
+                }
+              }}
+              className="flex-1 min-w-0 px-1.5 py-0.5 rounded bg-canvas border border-accent text-xs text-textPrimary focus:outline-none"
+            />
+          ) : (
+            <button
+              type="button"
+              title="Click to rename workspace"
+              onClick={() => setEditingWorkspaceName(true)}
+              className="flex-1 min-w-0 text-left text-[13px] font-medium text-textPrimary truncate"
+            >
+              {workspaceName || 'My Workspace'}
+            </button>
+          )}
         </div>
 
         <button
           type="button"
           onClick={onCollapse}
-          title="Collapse sidebar (Ctrl+\)"
-          className="p-1 rounded text-textMuted hover:text-textPrimary hover:bg-hover transition"
+          title="Close sidebar (Ctrl+\)"
+          className="p-1 rounded-md text-textMuted hover:text-textPrimary hover:bg-hover transition shrink-0"
         >
           <PanelLeftClose className="w-4 h-4" />
         </button>
       </div>
 
-      {/* Search & New Page Controls */}
-      <div className="px-2 pb-2 space-y-0.5">
+      {/* Quiet Utility Links: Search & Home */}
+      <div className="px-2 pb-2 space-y-0.5 shrink-0">
         <button
           type="button"
           onClick={onOpenSearch}
-          className="w-full flex items-center justify-between px-2 py-1.5 rounded-md hover:bg-hover text-xs text-textSecondary hover:text-textPrimary transition"
+          className="w-full flex items-center justify-between px-2 py-[5px] rounded-md text-[13px] text-textSecondary hover:text-textPrimary hover:bg-hover transition"
         >
           <span className="inline-flex items-center gap-2">
-            <Search className="w-3.5 h-3.5 text-textMuted" />
+            <Search className="w-4 h-4 text-textMuted" />
             <span>Search</span>
           </span>
-          <kbd className="text-[10px] text-textMuted font-sans">Ctrl+K</kbd>
+          <span className="text-[11px] text-textMuted">Ctrl+K</span>
         </button>
 
         <button
           type="button"
-          onClick={() => onCreatePage(null)}
-          className="w-full flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-hover text-xs text-textSecondary hover:text-textPrimary transition"
+          onClick={(e) => onSelectHome({ newTab: e.ctrlKey || e.metaKey })}
+          onAuxClick={(e) => {
+            if (e.button === 1) {
+              e.preventDefault();
+              onSelectHome({ newTab: true });
+            }
+          }}
+          className={`w-full flex items-center gap-2 px-2 py-[5px] rounded-md text-[13px] transition ${
+            activeTarget === '__HOME__'
+              ? 'bg-hover text-textPrimary font-medium'
+              : 'text-textSecondary hover:text-textPrimary hover:bg-hover'
+          }`}
         >
-          <Plus className="w-3.5 h-3.5 text-textMuted" />
-          <span>New page</span>
+          <Home className="w-4 h-4 text-textMuted" />
+          <span>Home</span>
         </button>
       </div>
 
-      {/* Nested Tree Scroll Area */}
+      {/* Scrollable Favorites + Private Page Tree */}
       <div
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {
@@ -499,152 +592,74 @@ export const Sidebar: React.FC<{
             onMovePage(sourceId, null, rootNodes.length);
           }
         }}
-        className="flex-1 overflow-y-auto px-2 py-1 space-y-0.5"
+        className="flex-1 overflow-y-auto px-2 py-1 space-y-4"
       >
-        <div className="px-2 py-1 text-[11px] font-medium text-textMuted flex items-center justify-between">
-          <span>Private</span>
-          <button
-            type="button"
-            title="New page"
-            onClick={() => onCreatePage(null)}
-            className="p-0.5 rounded hover:bg-hover text-textMuted hover:text-textPrimary transition"
-          >
-            <Plus className="w-3.5 h-3.5" />
-          </button>
-        </div>
-
-        {rootNodes.map((node) => renderTreeItem(node, 0))}
-
-        {rootNodes.length === 0 && (
-          <button
-            type="button"
-            onClick={() => onCreatePage(null)}
-            className="w-full px-2 py-1.5 rounded-md text-left text-xs text-textMuted hover:text-textSecondary hover:bg-hover transition"
-          >
-            + New page
-          </button>
-        )}
-      </div>
-
-      {/* Footer: Trash & Backup */}
-      <div className="p-2 border-t border-borderSubtle space-y-0.5 relative">
-        <button
-          type="button"
-          onClick={() => setTrashOpen((prev) => !prev)}
-          className={`w-full flex items-center justify-between px-2 py-1.5 rounded-md text-xs transition ${
-            trashOpen
-              ? 'bg-hover text-textPrimary font-medium'
-              : 'text-textSecondary hover:bg-hover hover:text-textPrimary'
-          }`}
-        >
-          <span className="inline-flex items-center gap-2">
-            <Trash2 className="w-3.5 h-3.5 text-textMuted" />
-            <span>Trash</span>
-          </span>
-          {trashedNodes.length > 0 && (
-            <span className="text-[11px] text-textMuted">
-              {trashedNodes.length}
-            </span>
-          )}
-        </button>
-
-        <button
-          type="button"
-          onClick={onDownloadBackup}
-          title="Export workspace backup"
-          className="w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-xs text-textSecondary hover:bg-hover hover:text-textPrimary transition"
-        >
-          <Archive className="w-3.5 h-3.5 text-textMuted" />
-          <span>Export backup</span>
-        </button>
-
-        {/* Dedicated Trash Drawer Popover */}
-        {trashOpen && (
-          <div
-            ref={trashDrawerRef}
-            className="absolute left-full bottom-2 ml-2 z-50 w-80 rounded-2xl bg-elevated border border-borderStrong shadow-2xl p-3 text-textPrimary"
-          >
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-semibold flex items-center gap-1.5">
-                <Trash2 className="w-3.5 h-3.5 text-rose-400" />
-                Trash ({trashedNodes.length})
-              </span>
-              {trashedNodes.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!confirmEmptyTrash) {
-                      setConfirmEmptyTrash(true);
-                    } else {
-                      setConfirmEmptyTrash(false);
-                      onEmptyTrash();
-                    }
-                  }}
-                  className="text-[11px] text-rose-400 hover:underline font-medium"
-                >
-                  {confirmEmptyTrash ? 'Click again to Empty' : 'Empty Trash'}
-                </button>
-              )}
+        {/* Favorites Section */}
+        {favoriteNodes.length > 0 && (
+          <div className="space-y-0.5">
+            <div className="px-2 py-1 text-[11px] font-medium text-textMuted">
+              Favorites
             </div>
-
-            <input
-              type="text"
-              value={trashFilter}
-              onChange={(e) => setTrashFilter(e.target.value)}
-              placeholder="Filter trashed pages..."
-              className="w-full px-2.5 py-1.5 mb-2 rounded-lg bg-canvas border border-borderSubtle text-xs text-textPrimary placeholder:text-textMuted focus:outline-none focus:border-accent"
-            />
-
-            <div className="max-h-60 overflow-y-auto space-y-1">
-              {filteredTrash.length === 0 ? (
-                <div className="py-8 text-center text-xs text-textMuted">
-                  Trash is empty
-                </div>
-              ) : (
-                filteredTrash.map((t) => (
-                  <div
-                    key={t.id}
-                    className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg hover:bg-hover text-xs"
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <PageIconView icon={t.icon} size="sm" />
-                      <span className="truncate">{t.title || 'Untitled'}</span>
-                    </div>
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        title="Restore Page"
-                        onClick={() => onRestorePage(t.id)}
-                        className="p-1 rounded hover:bg-emerald-500/15 text-emerald-400"
-                      >
-                        <RotateCcw className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        title="Permanently Delete"
-                        onClick={() => {
-                          if (confirmDeleteId === t.id) {
-                            setConfirmDeleteId(null);
-                            onPermanentDeletePage(t.id);
-                          } else {
-                            setConfirmDeleteId(t.id);
-                          }
-                        }}
-                        className={`px-1.5 py-1 rounded text-[10px] font-medium transition ${
-                          confirmDeleteId === t.id
-                            ? 'bg-rose-500 text-white'
-                            : 'hover:bg-rose-500/15 text-rose-400'
-                        }`}
-                      >
-                        {confirmDeleteId === t.id ? 'Confirm' : 'Delete'}
-                      </button>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
+            {favoriteNodes.map((fav) => renderTreeItem(fav, 0, 'fav'))}
           </div>
         )}
+
+        {/* Private Section with Explicit '+' Button on Header Row */}
+        <div className="space-y-0.5">
+          <div className="group/priv px-2 py-1 flex items-center justify-between">
+            <span className="text-[11px] font-medium text-textMuted">
+              Private
+            </span>
+            <button
+              type="button"
+              onClick={() => onCreatePage(null)}
+              title="Add a page"
+              aria-label="Create new top-level page"
+              className="p-0.5 rounded text-textMuted hover:text-textPrimary hover:bg-hover transition"
+            >
+              <Plus className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {rootNodes.map((node) => renderTreeItem(node, 0, 'tree'))}
+
+          {rootNodes.length === 0 && (
+            <button
+              type="button"
+              onClick={() => onCreatePage(null)}
+              className="w-full flex items-center gap-1.5 px-2 py-1.5 rounded-md text-left text-xs text-textMuted hover:text-textSecondary hover:bg-hover transition"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>New page</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Quiet Bottom Links: Settings & Trash */}
+      <div className="p-2 border-t border-borderSubtle space-y-0.5 shrink-0">
+        <button
+          type="button"
+          onClick={onOpenSettings}
+          className="w-full flex items-center gap-2 px-2 py-[5px] rounded-md text-[13px] text-textSecondary hover:text-textPrimary hover:bg-hover transition"
+        >
+          <Settings className="w-4 h-4 text-textMuted" />
+          <span>Settings</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenTrash}
+          className="w-full flex items-center justify-between px-2 py-[5px] rounded-md text-[13px] text-textSecondary hover:text-textPrimary hover:bg-hover transition"
+        >
+          <span className="inline-flex items-center gap-2">
+            <Trash2 className="w-4 h-4 text-textMuted" />
+            <span>Trash</span>
+          </span>
+          {trashedCount > 0 && (
+            <span className="text-[11px] text-textMuted">{trashedCount}</span>
+          )}
+        </button>
       </div>
     </aside>
   );

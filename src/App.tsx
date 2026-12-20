@@ -14,11 +14,15 @@ import { applyThemeToDocument } from './theme/themeEngine';
 import { WorkspaceProvider } from './context/WorkspaceContext';
 import { TabBar } from './components/TabBar/TabBar';
 import { NewTabPicker } from './components/Views/NewTabPicker';
+import { HomeView } from './components/Views/HomeView';
 import { Sidebar } from './components/Sidebar/Sidebar';
 import { TopBar, type SaveStatus } from './components/TopBar/TopBar';
 import { PageHeader } from './components/PageHeader/PageHeader';
 import { NoteEditor } from './components/Editor/NoteEditor';
-import { CommandSearchModal } from './components/Modals/CommandSearchModal';
+import { QuickFindModal } from './components/Modals/QuickFindModal';
+import { SettingsModal } from './components/Modals/SettingsModal';
+import { TrashModal } from './components/Modals/TrashModal';
+import { MoveToModal } from './components/Modals/MoveToModal';
 import { ImageLightboxModal } from './components/Modals/ImageLightboxModal';
 import { FilePlus2, Loader2 } from 'lucide-react';
 
@@ -52,6 +56,9 @@ export const WorkspaceApp: React.FC = () => {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const [searchOpen, setSearchOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [trashOpen, setTrashOpen] = useState(false);
+  const [moveToPageId, setMoveToPageId] = useState<string | null>(null);
   const [lightbox, setLightbox] = useState<{
     src: string | null;
     caption?: string;
@@ -590,10 +597,66 @@ export const WorkspaceApp: React.FC = () => {
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
   }, [flushPendingSave]);
 
+  const handleChangeTheme = (next: ThemeId) => {
+    setTheme(next);
+    setWorkspaceMeta((prev) => (prev ? { ...prev, theme: next } : prev));
+    void storage.updateMeta({ theme: next });
+  };
+
   const handleToggleTheme = () => {
     const next: ThemeId = theme === 'dark' ? 'light' : 'dark';
-    setTheme(next);
-    void storage.updateMeta({ theme: next });
+    handleChangeTheme(next);
+  };
+
+  const handleUpdateWorkspaceMeta = (patch: Partial<WorkspaceMeta>) => {
+    setWorkspaceMeta((prev) => (prev ? { ...prev, ...patch } : prev));
+    if (patch.theme) setTheme(patch.theme);
+    void storage.updateMeta(patch);
+  };
+
+  const handleToggleFavorite = async (pageId: string, nextFavorite: boolean) => {
+    setTreeNodes((prev) =>
+      prev.map((n) =>
+        n.id === pageId ? { ...n, isFavorite: nextFavorite } : n
+      )
+    );
+    try {
+      const { tree } = await storage.updatePage(pageId, {
+        isFavorite: nextFavorite,
+      });
+      setTreeNodes(tree.nodes);
+    } catch (err) {
+      console.error('Favorite update failed:', err);
+    }
+  };
+
+  const handleReloadFullWorkspace = async () => {
+    await flushPendingSave();
+    const [tree, meta] = await Promise.all([
+      storage.getTree(),
+      storage.getMeta(),
+    ]);
+    setWorkspaceMeta(meta);
+    setTreeNodes(tree.nodes);
+    setTheme(meta.theme || 'dark');
+    const firstActive = tree.nodes.find((n) => !n.isTrashed)?.id ?? '__NEW__';
+    const freshTab = createTabState(firstActive);
+    setTabs([freshTab]);
+    setActiveTabId(freshTab.id);
+    scheduleTabPersistence([freshTab], freshTab.id);
+  };
+
+  const handleWorkspaceReset = async () => {
+    await flushPendingSave();
+    const { meta, tree, firstPage } = await storage.resetWorkspace();
+    setWorkspaceMeta(meta);
+    setTreeNodes(tree.nodes);
+    setTheme(meta.theme || 'dark');
+    setActivePage(firstPage);
+    const freshTab = createTabState(firstPage.id);
+    setTabs([freshTab]);
+    setActiveTabId(freshTab.id);
+    scheduleTabPersistence([freshTab], freshTab.id);
   };
 
   const handleCreatePage = async (
@@ -784,11 +847,18 @@ export const WorkspaceApp: React.FC = () => {
         {!focusMode && (
           <Sidebar
             collapsed={sidebarCollapsed}
+            workspaceName={workspaceMeta?.name || 'My Workspace'}
             treeNodes={treeNodes}
-            activePageId={activePage?.id ?? null}
+            activeTarget={activeTab?.target ?? null}
             onCollapse={() => {
               setSidebarCollapsed(true);
               void storage.updateMeta({ sidebarCollapsed: true });
+            }}
+            onRenameWorkspace={(nextName) => {
+              handleUpdateWorkspaceMeta({ name: nextName });
+            }}
+            onSelectHome={(options) => {
+              handleNavigateTarget('__HOME__', options);
             }}
             onSelectPage={(id, options) => {
               handleNavigateTarget(id, options);
@@ -799,11 +869,14 @@ export const WorkspaceApp: React.FC = () => {
             onRenamePage={(id, nextTitle) => {
               void handleRenameFromSidebar(id, nextTitle);
             }}
+            onToggleFavorite={(id, nextFav) => {
+              void handleToggleFavorite(id, nextFav);
+            }}
             onDuplicatePage={(id) => {
               void handleDuplicatePage(id);
             }}
-            onExportPdfPage={(id, title) => {
-              void handleExportPdf(id, title);
+            onOpenMoveToModal={(id) => {
+              setMoveToPageId(id);
             }}
             onMovePage={(id, newParentId, idx) => {
               void handleMovePage(id, newParentId, idx);
@@ -811,20 +884,9 @@ export const WorkspaceApp: React.FC = () => {
             onTrashPage={(id) => {
               void handleTrashPage(id);
             }}
-            onRestorePage={(id) => {
-              void handleRestorePage(id);
-            }}
-            onPermanentDeletePage={(id) => {
-              void handlePermanentDelete(id);
-            }}
-            onEmptyTrash={() => {
-              void handleEmptyTrash();
-            }}
             onOpenSearch={() => setSearchOpen(true)}
-            onDownloadBackup={() => {
-              void storage.downloadWorkspaceJson();
-              showToast('Exported workspace JSON backup');
-            }}
+            onOpenSettings={() => setSettingsOpen(true)}
+            onOpenTrash={() => setTrashOpen(true)}
           />
         )}
 
@@ -885,6 +947,17 @@ export const WorkspaceApp: React.FC = () => {
                 onOpenPage={(pageId) => navigateInActiveTab(pageId)}
                 onCreatePage={(initialTitle) => {
                   void handleCreatePage(null, initialTitle || '');
+                }}
+              />
+            ) : activeTab?.target === '__HOME__' ? (
+              <HomeView
+                workspaceName={workspaceMeta?.name || 'My Workspace'}
+                treeNodes={treeNodes}
+                onOpenPage={(pageId, options) =>
+                  handleNavigateTarget(pageId, options)
+                }
+                onCreatePage={() => {
+                  void handleCreatePage(null);
                 }}
               />
             ) : activePage ? (
@@ -965,27 +1038,57 @@ export const WorkspaceApp: React.FC = () => {
           </div>
         </div>
 
-        {/* Search Modal */}
-        <CommandSearchModal
+        {/* Quick Find Modal (Ctrl+P / Ctrl+K) */}
+        <QuickFindModal
           open={searchOpen}
           onClose={() => setSearchOpen(false)}
-          onSelectPage={(id) => {
-            handleNavigateTarget(id);
+          onSelectPage={(id, options) => {
+            handleNavigateTarget(id, options);
           }}
-          onCreateRootPage={() => {
-            void handleCreatePage(null);
+          onCreatePageWithTitle={(initialTitle, options) => {
+            void handleCreatePage(null, initialTitle, Boolean(options?.newTab));
           }}
-          onExportPdf={() => {
-            void handleExportPdf();
+        />
+
+        {/* Notion 2-Column Settings Modal */}
+        <SettingsModal
+          open={settingsOpen}
+          meta={workspaceMeta}
+          theme={theme}
+          onChangeTheme={handleChangeTheme}
+          onUpdateMeta={handleUpdateWorkspaceMeta}
+          onWorkspaceImported={handleReloadFullWorkspace}
+          onWorkspaceReset={handleWorkspaceReset}
+          onClose={() => setSettingsOpen(false)}
+        />
+
+        {/* Trash Modal */}
+        <TrashModal
+          open={trashOpen}
+          treeNodes={treeNodes}
+          onRestorePage={(id) => {
+            void handleRestorePage(id);
           }}
-          onExportMarkdown={() => {
-            void handleExportMarkdown();
+          onPermanentDeletePage={(id) => {
+            void handlePermanentDelete(id);
           }}
-          onToggleTheme={handleToggleTheme}
-          onToggleFocusMode={() => setFocusMode((prev) => !prev)}
-          onDownloadBackup={() => {
-            void storage.downloadWorkspaceJson();
+          onEmptyTrash={() => {
+            void handleEmptyTrash();
           }}
+          onClose={() => setTrashOpen(false)}
+        />
+
+        {/* Move Page to Parent Modal */}
+        <MoveToModal
+          pageId={moveToPageId}
+          treeNodes={treeNodes}
+          onMoveTo={(id, nextParentId) => {
+            const targetSiblings = treeNodes.filter(
+              (n) => !n.isTrashed && n.parentId === nextParentId && n.id !== id
+            );
+            void handleMovePage(id, nextParentId, targetSiblings.length);
+          }}
+          onClose={() => setMoveToPageId(null)}
         />
 
         {/* Lightbox */}
