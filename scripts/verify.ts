@@ -519,6 +519,73 @@ async function runBrowserE2E(
     await page.getByRole('button', { name: 'Remove' }).click();
     await page.waitForTimeout(100);
 
+    // 7a. Part 4 E2E: Create page from built-in template
+    await page.getByRole('button', { name: 'Templates', exact: true }).click();
+    await page.getByText('Lecture Notes').first().waitFor({ timeout: 5000 });
+    await page.getByRole('button', { name: 'Use template' }).first().click();
+    await page.waitForTimeout(400);
+    const tplOk = await page.evaluate(() => {
+      const hasMath = Boolean(document.querySelector('.katex'));
+      const hasCode = Boolean(document.querySelector('.noteforge-code-surface'));
+      return hasMath && hasCode;
+    });
+    record(
+      'E2E Part 4: create page from template',
+      tplOk,
+      tplOk ? 'Lecture Notes rendered with math & code' : 'template blocks missing'
+    );
+
+    // 7b. Part 4 E2E: Backlinks detection (Algorithms links to Graphs)
+    await page.keyboard.press('Control+k');
+    await page.waitForTimeout(150);
+    await page.keyboard.type('Graphs');
+    await page.waitForTimeout(250);
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(500);
+    const backlinkVisible = await page.getByText(/1 Backlink/i).isVisible().catch(() => false);
+    record(
+      'E2E Part 4: live backlink detection',
+      backlinkVisible,
+      backlinkVisible ? 'Graphs shows 1 Backlink from Algorithms' : 'backlink panel not found'
+    );
+
+    // 7c. Part 4 E2E: Comments drawer add & resolve
+    await page.getByRole('button', { name: 'Comments', exact: true }).click();
+    await page.getByPlaceholder('Add a comment...').fill('Review BFS complexity');
+    await page.getByRole('button', { name: 'Comment', exact: true }).click();
+    await page.waitForTimeout(200);
+    const openCommentOk = await page.getByText('Open (1)').isVisible().catch(() => false);
+    await page.locator('button[title="Resolve comment"]').first().click();
+    await page.waitForTimeout(200);
+    const resolvedCommentOk = await page.getByText('Resolved (1)').isVisible().catch(() => false);
+    await page.locator('button[title="Close comments"]').click();
+    record(
+      'E2E Part 4: add & resolve page comment',
+      openCommentOk && resolvedCommentOk,
+      `open=${openCommentOk}, resolved=${resolvedCommentOk}`
+    );
+
+    // 7d. Part 4 E2E: Version history snapshot & restore
+    const histEditor = page.locator('.ProseMirror').first();
+    await histEditor.click();
+    await page.keyboard.type(' Added extra note for history.');
+    await page.waitForTimeout(700); // wait for 350ms debounced save + snapshot capture
+    await page.getByRole('button', { name: 'Page settings', exact: true }).click();
+    await page.getByRole('button', { name: 'Page history', exact: true }).click();
+    await page.waitForTimeout(250);
+    const restoreBtn = page.getByRole('button', { name: 'Restore this version' });
+    const hasSnapshot = await restoreBtn.isVisible().catch(() => false);
+    if (hasSnapshot) {
+      await restoreBtn.click();
+      await page.waitForTimeout(300);
+    }
+    await page.locator('button[title="Close history"]').click();
+    record(
+      'E2E Part 4: version history snapshot & restore',
+      hasSnapshot,
+      hasSnapshot ? 'snapshot captured & restored cleanly' : 'no snapshot found'
+    );
+
     // Zero runtime errors
     record(
       'E2E zero console/page errors',

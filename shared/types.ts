@@ -83,6 +83,42 @@ export interface PlainTextIndex {
   fullText: string;
 }
 
+export interface PageTemplate {
+  id: string;
+  name: string;
+  description: string;
+  icon: string;
+  cover?: PageCover;
+  content: ProseMirrorNode;
+  createdAt: string;
+  isBuiltIn?: boolean;
+}
+
+export interface PageCommentReply {
+  id: string;
+  text: string;
+  createdAt: string;
+}
+
+export interface PageComment {
+  id: string;
+  text: string;
+  createdAt: string;
+  updatedAt?: string;
+  resolved: boolean;
+  replies: PageCommentReply[];
+}
+
+export interface PageHistorySnapshot {
+  id: string;
+  title: string;
+  icon: string;
+  content: ProseMirrorNode;
+  wordCount: number;
+  charCount: number;
+  savedAt: string;
+}
+
 export interface PageDocument {
   id: string;
   title: string;
@@ -91,6 +127,8 @@ export interface PageDocument {
   prefs?: PagePreferences;
   content: ProseMirrorNode;
   plainTextIndex: PlainTextIndex;
+  comments?: PageComment[];
+  history?: PageHistorySnapshot[];
   createdAt: string;
   updatedAt: string;
 }
@@ -134,6 +172,7 @@ export interface WorkspaceMeta {
   sidebarCollapsed: boolean;
   openTabs: OpenTabState[];
   activeTabId: string | null;
+  templates?: PageTemplate[];
   updatedAt: string;
 }
 

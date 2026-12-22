@@ -5,8 +5,10 @@ import {
   DEFAULT_PAGE_PREFERENCES,
   type AssetUploadResponse,
   type ExportedAssetRecord,
+  type PageComment,
   type PageCover,
   type PageDocument,
+  type PageHistorySnapshot,
   type PagePreferences,
   type ProseMirrorNode,
   type SearchMatchCategory,
@@ -337,6 +339,8 @@ export async function updatePage(
     isFavorite?: boolean;
     lastOpenedAt?: string;
     prefs?: Partial<PagePreferences>;
+    comments?: PageComment[];
+    history?: PageHistorySnapshot[];
   }
 ): Promise<{ page: PageDocument; tree: WorkspaceTree }> {
   assertValidPageId(pageId);
@@ -354,7 +358,9 @@ export async function updatePage(
       patch.cover === undefined &&
       patch.content === undefined &&
       patch.isFavorite === undefined &&
-      patch.prefs === undefined;
+      patch.prefs === undefined &&
+      patch.comments === undefined &&
+      patch.history === undefined;
 
     const now = isTouchOnly ? existing.updatedAt : new Date().toISOString();
     const nextTitle = patch.title !== undefined ? patch.title : existing.title;
@@ -397,6 +403,8 @@ export async function updatePage(
       cover: nextCover,
       prefs: nextPrefs,
       content: nextContent,
+      comments: patch.comments !== undefined ? patch.comments : existing.comments,
+      history: patch.history !== undefined ? patch.history : existing.history,
       plainTextIndex: isTouchOnly
         ? existing.plainTextIndex
         : extractPlainTextIndex(nextTitle, nextContent, nextNodes),

@@ -1,7 +1,9 @@
 import type {
   AssetUploadResponse,
+  PageComment,
   PageCover,
   PageDocument,
+  PageHistorySnapshot,
   PagePreferences,
   ProseMirrorNode,
   SearchResultItem,
@@ -30,6 +32,8 @@ export interface UpdatePagePatch {
   isFavorite?: boolean;
   lastOpenedAt?: string;
   prefs?: Partial<PagePreferences>;
+  comments?: PageComment[];
+  history?: PageHistorySnapshot[];
 }
 
 export interface StorageAdapter {

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronRight, Plus, Search } from 'lucide-react';
+import { ChevronRight, LayoutTemplate, Plus, Search } from 'lucide-react';
 import type { TreeNodeMeta } from '../../../shared/types';
 import { PageIconView } from '../Common/PageIconView';
 
@@ -7,7 +7,8 @@ export const NewTabPicker: React.FC<{
   treeNodes: TreeNodeMeta[];
   onOpenPage: (pageId: string) => void;
   onCreatePage: (initialTitle?: string) => void;
-}> = ({ treeNodes, onOpenPage, onCreatePage }) => {
+  onOpenTemplates?: () => void;
+}> = ({ treeNodes, onOpenPage, onCreatePage, onOpenTemplates }) => {
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -117,6 +118,17 @@ export const NewTabPicker: React.FC<{
               {query.trim() ? `New page "${query.trim()}"` : 'New page'}
             </span>
           </button>
+
+          {onOpenTemplates && !q && (
+            <button
+              type="button"
+              onClick={onOpenTemplates}
+              className="w-full flex items-center gap-2.5 px-3.5 py-2 text-left text-xs text-textSecondary hover:bg-hover hover:text-textPrimary transition"
+            >
+              <LayoutTemplate className="w-4 h-4 text-textMuted shrink-0" />
+              <span>Browse templates</span>
+            </button>
+          )}
 
           {/* Existing pages */}
           {filtered.length > 0 && (

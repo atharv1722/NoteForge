@@ -37,3 +37,14 @@
 - [x] **Milestone 2 — NotebookLM-Optimized PDF & Markdown Exporter (`src/exporters/`)** — Upgraded `shared/markdownSerializer.ts` (YAML frontmatter, `<details>` toggles, Part 2 layout blocks), added `src/exporters/exportService.ts` (clean `.md` + recursive `.zip` bundle with assets from both Local Disk & IndexedDB), upgraded `TopBar.tsx` Export menu to portal dropdown, forced `data-theme="light"` in `PrintPageView.tsx`, and hardened `@media print` CSS in `src/index.css`.
 - [x] **Milestone 3 — Automated Verification Suite (`npm run verify`)** — Created `scripts/verify.ts` and wired `"verify": "tsx scripts/verify.ts"` in `package.json`; fixed 2 real bugs caught by E2E (`ImportModal.tsx` effect resetting summary on `busy` toggle, `ImageBlock.tsx` emitting raw `idb://` before Blob resolution).
 - [x] **Verification — Typecheck, Build, Verify Suite & Clean Commit** — `npx tsc --noEmit`, `npm run build`, and `npm run verify` (13/13 passed, 0 failed, 0 console/page errors) all clean.
+
+---
+
+# NoteForge Overhaul — Part 4 Progress (Templates, Backlinks, Comments & Version History)
+
+## Milestones (Part 4)
+- [x] **Milestone 1 — Page Templates Gallery (`src/components/Modals/TemplatesModal.tsx`)** — Added 4 built-in templates (`builtInTemplates.ts`: Lecture Notes, Bug/Project Log, Meeting Notes, Blank Study Guide), custom user templates persisted via `WorkspaceMeta.templates`, Sidebar `Templates` button, `NewTabPicker` shortcut, and `Save as template` in `PageSettingsMenu.tsx`.
+- [x] **Milestone 2 — Backlinks Panel** — Built `src/components/Page/BacklinksPanel.tsx` computing live incoming `pageLink` references across non-trashed pages with collapsible list and 1-click navigation.
+- [x] **Milestone 3 — Page Comments Drawer (`src/components/Drawers/CommentsDrawer.tsx`)** — Added TopBar `Comments` toggle with open-count badge and right-side drawer supporting add, reply, edit, resolve/reopen, delete, Open/Resolved filter, persisted per page via `PageDocument.comments`.
+- [x] **Milestone 4 — Local Version History (`src/components/Drawers/HistoryDrawer.tsx`)** — Added throttled automatic snapshot capture (max 20 per page) in `App.tsx`, `Page history` item in `PageSettingsMenu.tsx`, right-side drawer with timestamps, word delta, preview, and reversible 1-click restore.
+- [x] **Verification — Extend `scripts/verify.ts`, Typecheck, Build, Verify & Clean Commit** — Extended `scripts/verify.ts` with Part 4 E2E checks (templates, backlinks, comments, history); `npx tsc --noEmit`, `npm run build`, and `npm run verify` (20/20 passed, 0 failed, 0 console/page errors) all clean.

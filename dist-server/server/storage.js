@@ -262,7 +262,9 @@ export async function updatePage(pageId, patch) {
             patch.cover === undefined &&
             patch.content === undefined &&
             patch.isFavorite === undefined &&
-            patch.prefs === undefined;
+            patch.prefs === undefined &&
+            patch.comments === undefined &&
+            patch.history === undefined;
         const now = isTouchOnly ? existing.updatedAt : new Date().toISOString();
         const nextTitle = patch.title !== undefined ? patch.title : existing.title;
         const nextIcon = patch.icon !== undefined ? patch.icon : existing.icon;
@@ -296,6 +298,8 @@ export async function updatePage(pageId, patch) {
             cover: nextCover,
             prefs: nextPrefs,
             content: nextContent,
+            comments: patch.comments !== undefined ? patch.comments : existing.comments,
+            history: patch.history !== undefined ? patch.history : existing.history,
             plainTextIndex: isTouchOnly
                 ? existing.plainTextIndex
                 : extractPlainTextIndex(nextTitle, nextContent, nextNodes),

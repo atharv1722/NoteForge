@@ -10,6 +10,7 @@ import {
   FileText,
   Loader2,
   Lock,
+  MessageSquare,
   Minimize2,
   MoreHorizontal,
   Star,
@@ -33,13 +34,18 @@ export const TopBar: React.FC<{
   focusMode: boolean;
   saveStatus: SaveStatus;
   exportingPdf: boolean;
+  commentCount?: number;
+  commentsOpen?: boolean;
   onGoBack: () => void;
   onGoForward: () => void;
   onNavigatePage: (pageId: string, options?: { newTab?: boolean }) => void;
   onToggleFavorite: () => void;
+  onToggleComments: () => void;
   onUpdatePrefs: (patch: Partial<PagePreferences>) => void;
   onDuplicatePage: () => void;
   onMoveToPage: () => void;
+  onSaveAsTemplate: () => void;
+  onOpenHistory: () => void;
   onDeletePage: () => void;
   onToggleFocusMode: () => void;
   onExportPdf: () => void;
@@ -57,13 +63,18 @@ export const TopBar: React.FC<{
   focusMode,
   saveStatus,
   exportingPdf,
+  commentCount = 0,
+  commentsOpen = false,
   onGoBack,
   onGoForward,
   onNavigatePage,
   onToggleFavorite,
+  onToggleComments,
   onUpdatePrefs,
   onDuplicatePage,
   onMoveToPage,
+  onSaveAsTemplate,
+  onOpenHistory,
   onDeletePage,
   onToggleFocusMode,
   onExportPdf,
@@ -344,6 +355,26 @@ export const TopBar: React.FC<{
               )}
           </div>
 
+          {/* Comments Toggle */}
+          <button
+            type="button"
+            onClick={onToggleComments}
+            title="Comments"
+            aria-label="Comments"
+            className={`relative p-1.5 rounded-md transition ${
+              commentsOpen
+                ? 'bg-hover text-textPrimary'
+                : 'text-textSecondary hover:text-textPrimary hover:bg-hover'
+            }`}
+          >
+            <MessageSquare className="w-4 h-4" />
+            {commentCount > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 min-w-[14px] h-[14px] px-1 rounded-full bg-accent text-white text-[9px] font-semibold flex items-center justify-center">
+                {commentCount}
+              </span>
+            )}
+          </button>
+
           {/* ★ Favorite Toggle */}
           <button
             type="button"
@@ -382,6 +413,8 @@ export const TopBar: React.FC<{
                 onUpdatePrefs={onUpdatePrefs}
                 onDuplicate={onDuplicatePage}
                 onMoveTo={onMoveToPage}
+                onSaveAsTemplate={onSaveAsTemplate}
+                onOpenHistory={onOpenHistory}
                 onDelete={onDeletePage}
                 onClose={() => setMoreOpen(false)}
               />

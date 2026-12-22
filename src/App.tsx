@@ -2,15 +2,19 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   DEFAULT_PAGE_PREFERENCES,
   type OpenTabState,
+  type PageComment,
   type PageCover,
   type PageDocument,
+  type PageHistorySnapshot,
   type PagePreferences,
+  type PageTemplate,
   type ProseMirrorNode,
   type TabViewTarget,
   type ThemeId,
   type TreeNodeMeta,
   type WorkspaceMeta,
 } from '../shared/types';
+import { extractPlainTextIndex } from '../shared/textExtractor';
 import { storage } from './storage';
 import {
   exportPageAsCleanMarkdown,
@@ -30,6 +34,10 @@ import { SettingsModal } from './components/Modals/SettingsModal';
 import { TrashModal } from './components/Modals/TrashModal';
 import { MoveToModal } from './components/Modals/MoveToModal';
 import { ImportModal } from './components/Modals/ImportModal';
+import { TemplatesModal } from './components/Modals/TemplatesModal';
+import { BacklinksPanel } from './components/Page/BacklinksPanel';
+import { CommentsDrawer } from './components/Drawers/CommentsDrawer';
+import { HistoryDrawer } from './components/Drawers/HistoryDrawer';
 import { ImageLightboxModal } from './components/Modals/ImageLightboxModal';
 import { FilePlus2, Loader2 } from 'lucide-react';
 
@@ -63,9 +71,13 @@ export const WorkspaceApp: React.FC = () => {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const [searchOpen, setSearchOpen] = useState(false);
+  const [templatesOpen, setTemplatesOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [editorRevision, setEditorRevision] = useState(0);
   const [moveToPageId, setMoveToPageId] = useState<string | null>(null);
   const [lightbox, setLightbox] = useState<{
     src: string | null;
@@ -137,6 +149,26 @@ export const WorkspaceApp: React.FC = () => {
     );
   }, []);
 
+  const activePageRef = useRef<PageDocument | null>(null);
+  activePageRef.current = activePage;
+
+  const makeHistorySnapshot = useCallback(
+    (doc: { title: string; icon: string; content: ProseMirrorNode }): PageHistorySnapshot => {
+      const idx = extractPlainTextIndex(doc.title, doc.content);
+      const text = idx.fullText.trim();
+      return {
+        id: `snap_${Date.now().toString(36)}_${Math.random().toString(16).slice(2, 6)}`,
+        title: doc.title,
+        icon: doc.icon,
+        content: JSON.parse(JSON.stringify(doc.content)) as ProseMirrorNode,
+        wordCount: text ? text.split(/\s+/).filter(Boolean).length : 0,
+        charCount: text.length,
+        savedAt: new Date().toISOString(),
+      };
+    },
+    []
+  );
+
   const flushPendingSave = useCallback(async () => {
     if (debounceTimerRef.current !== null) {
       window.clearTimeout(debounceTimerRef.current);
@@ -148,14 +180,61 @@ export const WorkspaceApp: React.FC = () => {
 
     setSaveStatus('saving');
     try {
-      const { tree } = await storage.updatePage(pending.pageId, pending.patch);
+      const patchToSend: {
+        title?: string;
+        icon?: string;
+        cover?: PageCover;
+        content?: ProseMirrorNode;
+        history?: PageHistorySnapshot[];
+      } = { ...pending.patch };
+
+      // Automatically capture a throttled version snapshot on meaningful title/content saves
+      const curr = activePageRef.current;
+      if (
+        curr &&
+        curr.id === pending.pageId &&
+        (pending.patch.title !== undefined || pending.patch.content !== undefined)
+      ) {
+        const existingHistory = curr.history ?? [];
+        const latest = existingHistory[0];
+        const nextTitle = pending.patch.title ?? curr.title;
+        const nextContent = pending.patch.content ?? curr.content;
+        const elapsedMs = latest
+          ? Date.now() - new Date(latest.savedAt).getTime()
+          : Infinity;
+        const serializedNext = JSON.stringify({ title: nextTitle, content: nextContent });
+        const serializedLatest = latest
+          ? JSON.stringify({ title: latest.title, content: latest.content })
+          : '';
+
+        if (serializedNext !== serializedLatest && elapsedMs >= 6000) {
+          const snap = makeHistorySnapshot({
+            title: nextTitle,
+            icon: pending.patch.icon ?? curr.icon,
+            content: nextContent,
+          });
+          patchToSend.history = [snap, ...existingHistory].slice(0, 20);
+        }
+      }
+
+      const { page: savedPage, tree } = await storage.updatePage(
+        pending.pageId,
+        patchToSend
+      );
       setTreeNodes(tree.nodes);
+      if (patchToSend.history) {
+        setActivePage((prev) =>
+          prev && prev.id === savedPage.id
+            ? { ...prev, history: savedPage.history }
+            : prev
+        );
+      }
       setSaveStatus('saved');
     } catch (err) {
       console.error('Storage save error:', err);
       setSaveStatus('error');
     }
-  }, []);
+  }, [makeHistorySnapshot]);
 
   const scheduleDebouncedSave = useCallback(
     (
@@ -897,6 +976,103 @@ export const WorkspaceApp: React.FC = () => {
     }
   };
 
+  const handleUseTemplate = async (template: PageTemplate) => {
+    await flushPendingSave();
+    try {
+      const clonedContent = JSON.parse(
+        JSON.stringify(template.content)
+      ) as ProseMirrorNode;
+      const { page, tree } = await storage.createPage({
+        parentId: null,
+        title: template.name,
+        icon: template.icon || '',
+        cover: template.cover ?? { type: 'none', value: '', focalY: 50 },
+        content: clonedContent,
+      });
+      preloadedPageRef.current = page;
+      setTreeNodes(tree.nodes);
+      setActivePage(page);
+      navigateInActiveTab(page.id);
+      showToast(`Created page from "${template.name}"`);
+    } catch (err) {
+      showToast(
+        `Template error: ${err instanceof Error ? err.message : String(err)}`
+      );
+    }
+  };
+
+  const handleSaveAsTemplate = async () => {
+    if (!activePage) return;
+    await flushPendingSave();
+    const tplName = activePage.title?.trim() || 'Untitled Template';
+    const nextTpl: PageTemplate = {
+      id: `tpl_${Date.now().toString(36)}_${Math.random().toString(16).slice(2, 6)}`,
+      name: tplName,
+      description: `Saved from "${tplName}"`,
+      icon: activePage.icon || 'eng:file:gray',
+      cover: activePage.cover,
+      content: JSON.parse(JSON.stringify(activePage.content)) as ProseMirrorNode,
+      createdAt: new Date().toISOString(),
+      isBuiltIn: false,
+    };
+    const nextTemplates = [nextTpl, ...(workspaceMeta?.templates ?? [])];
+    handleUpdateWorkspaceMeta({ templates: nextTemplates });
+    showToast(`Saved "${tplName}" as template`);
+  };
+
+  const handleDeleteTemplate = (templateId: string) => {
+    const nextTemplates = (workspaceMeta?.templates ?? []).filter(
+      (t) => t.id !== templateId
+    );
+    handleUpdateWorkspaceMeta({ templates: nextTemplates });
+    showToast('Deleted custom template');
+  };
+
+  const handleChangeComments = async (nextComments: PageComment[]) => {
+    if (!activePage) return;
+    setActivePage((prev) =>
+      prev && prev.id === activePage.id ? { ...prev, comments: nextComments } : prev
+    );
+    try {
+      await storage.updatePage(activePage.id, { comments: nextComments });
+    } catch (err) {
+      console.error('Failed to save comments:', err);
+    }
+  };
+
+  const handleRestoreSnapshot = async (snapshot: PageHistorySnapshot) => {
+    if (!activePage) return;
+    await flushPendingSave();
+    // Save current state as a snapshot first so restoring is 100% reversible
+    const backupCurrent = makeHistorySnapshot({
+      title: activePage.title,
+      icon: activePage.icon,
+      content: activePage.content,
+    });
+    const nextHistory = [backupCurrent, ...(activePage.history ?? [])].slice(0, 20);
+    const restoredContent = JSON.parse(
+      JSON.stringify(snapshot.content)
+    ) as ProseMirrorNode;
+
+    try {
+      const { page, tree } = await storage.updatePage(activePage.id, {
+        title: snapshot.title,
+        icon: snapshot.icon,
+        content: restoredContent,
+        history: nextHistory,
+      });
+      setTreeNodes(tree.nodes);
+      setActivePage(page);
+      setEditorRevision((prev) => prev + 1);
+      document.title = page.title?.trim() || 'Untitled';
+      showToast(`Restored version from ${new Date(snapshot.savedAt).toLocaleTimeString()}`);
+    } catch (err) {
+      showToast(
+        `Restore failed: ${err instanceof Error ? err.message : String(err)}`
+      );
+    }
+  };
+
   const activeTreeMeta = useMemo(
     () =>
       activePage
@@ -996,6 +1172,7 @@ export const WorkspaceApp: React.FC = () => {
               void handleTrashPage(id);
             }}
             onOpenSearch={() => setSearchOpen(true)}
+            onOpenTemplates={() => setTemplatesOpen(true)}
             onOpenImport={() => setImportOpen(true)}
             onOpenSettings={() => setSettingsOpen(true)}
             onOpenTrash={() => setTrashOpen(true)}
@@ -1033,6 +1210,8 @@ export const WorkspaceApp: React.FC = () => {
               focusMode={focusMode}
               saveStatus={saveStatus}
               exportingPdf={exportingPdf}
+              commentCount={(activePage?.comments ?? []).filter((c) => !c.resolved).length}
+              commentsOpen={commentsOpen}
               onGoBack={goBack}
               onGoForward={goForward}
               onNavigatePage={(id, options) => handleNavigateTarget(id, options)}
@@ -1043,6 +1222,10 @@ export const WorkspaceApp: React.FC = () => {
                     !activeTreeMeta?.isFavorite
                   );
                 }
+              }}
+              onToggleComments={() => {
+                setHistoryOpen(false);
+                setCommentsOpen((prev) => !prev);
               }}
               onUpdatePrefs={(patch) => {
                 if (activePage) {
@@ -1058,6 +1241,13 @@ export const WorkspaceApp: React.FC = () => {
                 if (activePage) {
                   setMoveToPageId(activePage.id);
                 }
+              }}
+              onSaveAsTemplate={() => {
+                void handleSaveAsTemplate();
+              }}
+              onOpenHistory={() => {
+                setCommentsOpen(false);
+                setHistoryOpen(true);
               }}
               onDeletePage={() => {
                 if (activePage) {
@@ -1088,6 +1278,7 @@ export const WorkspaceApp: React.FC = () => {
                 onCreatePage={(initialTitle) => {
                   void handleCreatePage(null, initialTitle || '');
                 }}
+                onOpenTemplates={() => setTemplatesOpen(true)}
               />
             ) : activeTab?.target === '__HOME__' ? (
               <HomeView
@@ -1161,6 +1352,7 @@ export const WorkspaceApp: React.FC = () => {
                   }
                 >
                   <NoteEditor
+                    key={`${activePage.id}:${editorRevision}`}
                     pageId={activePage.id}
                     initialContent={activePage.content}
                     treeNodes={treeNodes}
@@ -1175,6 +1367,13 @@ export const WorkspaceApp: React.FC = () => {
                     }}
                   />
                 </div>
+
+                <BacklinksPanel
+                  activePageId={activePage.id}
+                  treeNodes={treeNodes}
+                  fullWidth={activePrefs.fullWidth}
+                  onNavigatePage={(id, options) => handleNavigateTarget(id, options)}
+                />
               </main>
             ) : (
               <div className="flex-1 flex flex-col items-center justify-center p-12 text-center">
@@ -1193,6 +1392,43 @@ export const WorkspaceApp: React.FC = () => {
             )}
           </div>
         </div>
+
+        {/* Right-side Comments Drawer */}
+        {activePage && (
+          <CommentsDrawer
+            open={commentsOpen}
+            comments={activePage.comments ?? []}
+            onChangeComments={(next) => {
+              void handleChangeComments(next);
+            }}
+            onClose={() => setCommentsOpen(false)}
+          />
+        )}
+
+        {/* Right-side Local Version History Drawer */}
+        {activePage && (
+          <HistoryDrawer
+            open={historyOpen}
+            currentTitle={activePage.title}
+            currentWordCount={activeWordCount}
+            history={activePage.history ?? []}
+            onRestoreSnapshot={(snap) => {
+              void handleRestoreSnapshot(snap);
+            }}
+            onClose={() => setHistoryOpen(false)}
+          />
+        )}
+
+        {/* Templates Gallery Modal */}
+        <TemplatesModal
+          open={templatesOpen}
+          customTemplates={workspaceMeta?.templates ?? []}
+          onUseTemplate={(tpl) => {
+            void handleUseTemplate(tpl);
+          }}
+          onDeleteTemplate={handleDeleteTemplate}
+          onClose={() => setTemplatesOpen(false)}
+        />
 
         {/* Quick Find Modal (Ctrl+P / Ctrl+K) */}
         <QuickFindModal

@@ -3,6 +3,8 @@ import {
   BadgeCheck,
   Copy,
   FolderInput,
+  History,
+  LayoutTemplate,
   Lock,
   Maximize2,
   Trash2,
@@ -27,6 +29,8 @@ export const PageSettingsMenu: React.FC<{
   onUpdatePrefs: (patch: Partial<PagePreferences>) => void;
   onDuplicate: () => void;
   onMoveTo: () => void;
+  onSaveAsTemplate: () => void;
+  onOpenHistory: () => void;
   onDelete: () => void;
   onClose: () => void;
 }> = ({
@@ -36,6 +40,8 @@ export const PageSettingsMenu: React.FC<{
   onUpdatePrefs,
   onDuplicate,
   onMoveTo,
+  onSaveAsTemplate,
+  onOpenHistory,
   onDelete,
   onClose,
 }) => {
@@ -184,6 +190,30 @@ export const PageSettingsMenu: React.FC<{
       >
         <FolderInput className="w-3.5 h-3.5 text-textMuted" />
         <span>Move to...</span>
+      </button>
+
+      <button
+        type="button"
+        onClick={() => {
+          onClose();
+          onSaveAsTemplate();
+        }}
+        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md hover:bg-hover text-left transition"
+      >
+        <LayoutTemplate className="w-3.5 h-3.5 text-textMuted" />
+        <span>Save as template</span>
+      </button>
+
+      <button
+        type="button"
+        onClick={() => {
+          onClose();
+          onOpenHistory();
+        }}
+        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md hover:bg-hover text-left transition"
+      >
+        <History className="w-3.5 h-3.5 text-textMuted" />
+        <span>Page history</span>
       </button>
 
       <button
