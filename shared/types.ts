@@ -28,6 +28,7 @@ export interface PagePreferences {
   locked: boolean;
   verified: boolean;
   verifiedAt?: string | null;
+  spellcheck?: boolean;
 }
 
 export const DEFAULT_PAGE_PREFERENCES: PagePreferences = {
@@ -37,6 +38,7 @@ export const DEFAULT_PAGE_PREFERENCES: PagePreferences = {
   locked: false,
   verified: false,
   verifiedAt: null,
+  spellcheck: true,
 };
 
 export interface ProseMirrorMark {

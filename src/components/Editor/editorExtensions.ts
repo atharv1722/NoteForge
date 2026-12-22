@@ -26,6 +26,7 @@ import { SyncedBlock } from './extensions/SyncedBlock';
 import { EmbedBlock } from './extensions/EmbedBlock';
 import { LinkedDatabaseBlock } from './extensions/LinkedDatabaseBlock';
 import { SmartSelectAll } from './extensions/SmartSelectAll';
+import { PowerShortcuts } from './extensions/PowerShortcuts';
 import {
   CustomTable,
   CustomTableCell,
@@ -88,6 +89,7 @@ export function createNoteForgeExtensions(options?: {
     LinkedDatabaseBlock,
     BlockColor,
     SmartSelectAll,
+    PowerShortcuts,
     TypographyAndInputRules,
   ];
 

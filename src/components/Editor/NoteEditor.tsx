@@ -41,6 +41,7 @@ export const NoteEditor: React.FC<{
   treeNodes: TreeNodeMeta[];
   readOnly?: boolean;
   isPrintMode?: boolean;
+  spellcheck?: boolean;
   onContentChange?: (doc: ProseMirrorNode) => void;
   onCreateDatabase?: () => void;
   editorRefOut?: React.MutableRefObject<{ focusStart: () => void } | null>;
@@ -50,6 +51,7 @@ export const NoteEditor: React.FC<{
   treeNodes,
   readOnly = false,
   isPrintMode = false,
+  spellcheck = true,
   onContentChange,
   onCreateDatabase,
   editorRefOut,
@@ -258,6 +260,12 @@ export const NoteEditor: React.FC<{
     if (!editor) return;
     editor.setEditable(!readOnly && !isPrintMode);
   }, [editor, readOnly, isPrintMode]);
+
+  // Sync spellcheck setting to live ProseMirror editable DOM
+  useEffect(() => {
+    if (!editor) return;
+    editor.view.dom.setAttribute('spellcheck', spellcheck ? 'true' : 'false');
+  }, [editor, spellcheck]);
 
   // Load new page content cleanly whenever active pageId changes
   useEffect(() => {

@@ -29,6 +29,8 @@ export const TopBar: React.FC<{
   isFavorite: boolean;
   updatedAt: string;
   wordCount: number;
+  charCount: number;
+  readingTimeMinutes: number;
   canGoBack: boolean;
   canGoForward: boolean;
   focusMode: boolean;
@@ -58,6 +60,8 @@ export const TopBar: React.FC<{
   isFavorite,
   updatedAt,
   wordCount,
+  charCount,
+  readingTimeMinutes,
   canGoBack,
   canGoForward,
   focusMode,
@@ -410,6 +414,8 @@ export const TopBar: React.FC<{
                 prefs={prefs}
                 updatedAt={updatedAt}
                 wordCount={wordCount}
+                charCount={charCount}
+                readingTimeMinutes={readingTimeMinutes}
                 onUpdatePrefs={onUpdatePrefs}
                 onDuplicate={onDuplicatePage}
                 onMoveTo={onMoveToPage}

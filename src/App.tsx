@@ -1181,18 +1181,26 @@ export const WorkspaceApp: React.FC = () => {
     [activePage?.prefs, activeTreeMeta?.prefs, workspaceMeta?.defaultFont]
   );
 
-  const activeWordCount = useMemo(() => {
-    if (!activePage) return 0;
+  const activePageStats = useMemo(() => {
+    if (!activePage) return { words: 0, chars: 0, readMins: 0 };
+    const idx =
+      activePage.content
+        ? extractPlainTextIndex(activePage.title, activePage.content, treeNodes)
+        : activePage.plainTextIndex;
     const raw = [
       activePage.title,
-      activePage.plainTextIndex?.bodyText || '',
-      (activePage.plainTextIndex?.headings ?? []).join(' '),
+      idx?.bodyText || '',
+      (idx?.headings ?? []).join(' '),
     ]
       .join(' ')
       .trim();
-    if (!raw) return 0;
-    return raw.split(/\s+/).filter(Boolean).length;
-  }, [activePage]);
+    if (!raw) return { words: 0, chars: 0, readMins: 0 };
+    const words = raw.split(/\s+/).filter(Boolean).length;
+    const chars = raw.length;
+    const readMins = words > 0 ? Math.max(1, Math.ceil(words / 200)) : 0;
+    return { words, chars, readMins };
+  }, [activePage, treeNodes]);
+  const activeWordCount = activePageStats.words;
 
   if (loadingWorkspace) {
     return (
@@ -1295,7 +1303,9 @@ export const WorkspaceApp: React.FC = () => {
               prefs={activePrefs}
               isFavorite={Boolean(activeTreeMeta?.isFavorite)}
               updatedAt={activePage?.updatedAt ?? new Date().toISOString()}
-              wordCount={activeWordCount}
+              wordCount={activePageStats.words}
+              charCount={activePageStats.chars}
+              readingTimeMinutes={activePageStats.readMins}
               canGoBack={canGoBack}
               canGoForward={canGoForward}
               focusMode={focusMode}
@@ -1464,6 +1474,7 @@ export const WorkspaceApp: React.FC = () => {
                       initialContent={activePage.content}
                       treeNodes={treeNodes}
                       readOnly={activePrefs.locked}
+                      spellcheck={activePrefs.spellcheck !== false}
                       editorRefOut={editorFocusRef}
                       onCreateDatabase={() => {
                         void handleCreateDatabase(activePage.id);

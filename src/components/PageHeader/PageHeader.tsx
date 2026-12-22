@@ -386,7 +386,7 @@ export const PageHeader: React.FC<{
         }`}
       >
         <div className="group/header relative z-10">
-          {/* Page Icon when explicitly set — overlaps bottom-left edge of cover cleanly */}
+          {/* Page Icon when explicitly set — floats cleanly over bottom-left edge of cover like Notion */}
           {hasIcon && (
             <div className="relative inline-block">
               <button
@@ -398,16 +398,16 @@ export const PageHeader: React.FC<{
                   }
                 }}
                 title={isPrintMode || isLocked ? undefined : 'Change icon'}
-                className={`flex items-center justify-center rounded-xl transition ${
+                className={`flex items-center justify-center bg-transparent border-0 ring-0 shadow-none p-0 transition ${
                   hasCover && !isPrintMode
-                    ? '-mt-11 mb-2.5 bg-canvas p-2 shadow-sm ring-1 ring-borderSubtle/40'
+                    ? '-mt-10 mb-2.5'
                     : hasCover && isPrintMode
-                    ? '-mt-9 mb-2 bg-white p-1.5'
-                    : 'mb-2 p-1'
+                    ? '-mt-8 mb-2'
+                    : 'mb-2'
                 } ${
                   isPrintMode || isLocked
                     ? 'cursor-default'
-                    : 'hover:bg-hover cursor-pointer'
+                    : 'hover:opacity-85 cursor-pointer'
                 }`}
               >
                 <PageIconView
@@ -503,6 +503,7 @@ export const PageHeader: React.FC<{
               rows={1}
               value={title}
               readOnly={isLocked}
+              spellCheck={prefs.spellcheck !== false}
               onChange={(e) => onChangeTitle(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {

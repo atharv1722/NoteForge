@@ -7,6 +7,7 @@ import {
   LayoutTemplate,
   Lock,
   Maximize2,
+  SpellCheck,
   Trash2,
   Type,
 } from 'lucide-react';
@@ -26,6 +27,8 @@ export const PageSettingsMenu: React.FC<{
   prefs: PagePreferences;
   updatedAt: string;
   wordCount: number;
+  charCount: number;
+  readingTimeMinutes: number;
   onUpdatePrefs: (patch: Partial<PagePreferences>) => void;
   onDuplicate: () => void;
   onMoveTo: () => void;
@@ -37,6 +40,8 @@ export const PageSettingsMenu: React.FC<{
   prefs,
   updatedAt,
   wordCount,
+  charCount,
+  readingTimeMinutes,
   onUpdatePrefs,
   onDuplicate,
   onMoveTo,
@@ -131,6 +136,20 @@ export const PageSettingsMenu: React.FC<{
           <span>Full width</span>
         </span>
         <TogglePill checked={prefs.fullWidth} />
+      </button>
+
+      <button
+        type="button"
+        onClick={() =>
+          onUpdatePrefs({ spellcheck: prefs.spellcheck === false ? true : false })
+        }
+        className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-md hover:bg-hover transition"
+      >
+        <span className="inline-flex items-center gap-2">
+          <SpellCheck className="w-3.5 h-3.5 text-textMuted" />
+          <span>Spellcheck</span>
+        </span>
+        <TogglePill checked={prefs.spellcheck !== false} />
       </button>
 
       <div className="my-1 border-t border-borderSubtle" />
@@ -229,8 +248,17 @@ export const PageSettingsMenu: React.FC<{
       </button>
 
       <div className="mt-1 pt-2 px-2.5 pb-1 border-t border-borderSubtle text-[11px] text-textMuted space-y-0.5">
-        <div>Word count: {wordCount}</div>
-        <div>Edited {new Date(updatedAt).toLocaleString()}</div>
+        <div className="flex items-center justify-between">
+          <span>Words: {wordCount.toLocaleString()}</span>
+          <span>Chars: {charCount.toLocaleString()}</span>
+        </div>
+        <div>
+          Reading time:{' '}
+          {readingTimeMinutes > 0 ? `~${readingTimeMinutes} min` : '< 1 min'}
+        </div>
+        <div className="pt-0.5 opacity-80">
+          Edited {new Date(updatedAt).toLocaleString()}
+        </div>
       </div>
     </div>
   );
