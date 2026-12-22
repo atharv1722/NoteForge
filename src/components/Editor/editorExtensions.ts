@@ -17,6 +17,7 @@ import { ImageBlock } from './extensions/ImageBlock';
 import { FileChip } from './extensions/FileChip';
 import { CalloutBlock } from './extensions/CalloutBlock';
 import { PageLinkNode } from './extensions/PageLinkNode';
+import { DateMentionNode } from './extensions/DateMentionNode';
 import { BlockColor } from './extensions/BlockColor';
 import { ColumnItem, ColumnList } from './extensions/ColumnsBlock';
 import { TabPanel, TabsBlock } from './extensions/TabsBlock';
@@ -72,6 +73,7 @@ export function createNoteForgeExtensions(options?: {
     FileChip,
     CalloutBlock,
     PageLinkNode,
+    DateMentionNode,
     CustomTable,
     CustomTableRow,
     CustomTableHeader,

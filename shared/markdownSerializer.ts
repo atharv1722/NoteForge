@@ -75,6 +75,11 @@ function serializeInline(nodes: ProseMirrorNode[] | undefined, pageLookup: Map<s
         const sanitized = resolved.replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '_') || 'Untitled';
         return `[${resolved}](./${sanitized}.md)`;
       }
+      if (node.type === 'dateMention') {
+        const isoDate = String(node.attrs?.isoDate ?? '');
+        const reminder = Boolean(node.attrs?.reminder);
+        return isoDate ? (reminder ? `⏰ @${isoDate}` : `@${isoDate}`) : '';
+      }
       if (node.content) {
         return serializeInline(node.content, pageLookup);
       }

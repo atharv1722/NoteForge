@@ -24,6 +24,10 @@ function collectInlineText(
     const fallback = String(node.attrs?.fallbackTitle ?? 'Untitled');
     return treeLookup?.get(pageId) ?? fallback;
   }
+  if (node.type === 'dateMention') {
+    const iso = String(node.attrs?.isoDate ?? '').trim();
+    return iso ? `@${iso}` : '';
+  }
   if (!node.content || node.content.length === 0) {
     return '';
   }

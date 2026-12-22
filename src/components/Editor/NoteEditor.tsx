@@ -6,6 +6,7 @@ import { createNoteForgeExtensions } from './editorExtensions';
 import { FloatingToolbar } from './FloatingToolbar';
 import { SlashMenu, type SlashCommandItem } from './SlashMenu';
 import { PageLinkMenu } from './PageLinkMenu';
+import { MentionMenu, type MentionSelection } from './MentionMenu';
 import { TableControls } from './TableControls';
 import { BlockHandle } from './BlockHandle';
 import { HeadingMinimap } from './HeadingMinimap';
@@ -19,6 +20,14 @@ interface SlashState {
 }
 
 interface PageLinkState {
+  open: boolean;
+  query: string;
+  rangeFrom: number;
+  rangeTo: number;
+  coords: { top: number; left: number };
+}
+
+interface MentionState {
   open: boolean;
   query: string;
   rangeFrom: number;
@@ -51,6 +60,7 @@ export const NoteEditor: React.FC<{
 
   const [slashState, setSlashState] = useState<SlashState | null>(null);
   const [pageLinkState, setPageLinkState] = useState<PageLinkState | null>(null);
+  const [mentionState, setMentionState] = useState<MentionState | null>(null);
   const [uploadingAssetBanner, setUploadingAssetBanner] = useState<string | null>(
     null
   );
@@ -161,6 +171,7 @@ export const NoteEditor: React.FC<{
       if (!selection.empty || ed.isActive('codeBlock')) {
         setSlashState(null);
         setPageLinkState(null);
+        setMentionState(null);
         return;
       }
 
@@ -180,6 +191,7 @@ export const NoteEditor: React.FC<{
         const rangeFrom = rangeTo - linkMatch[0].length;
         const coords = ed.view.coordsAtPos(rangeFrom);
         setSlashState(null);
+        setMentionState(null);
         setPageLinkState({
           open: true,
           query,
@@ -190,6 +202,26 @@ export const NoteEditor: React.FC<{
         return;
       } else {
         setPageLinkState(null);
+      }
+
+      // Check '@' mention trigger (at start of block or after whitespace)
+      const mentionMatch = textBefore.match(/(?:^|\s)@([a-zA-Z0-9 _-]{0,30})$/);
+      if (mentionMatch) {
+        const query = mentionMatch[1];
+        const rangeTo = selection.from;
+        const rangeFrom = rangeTo - (query.length + 1);
+        const coords = ed.view.coordsAtPos(rangeFrom);
+        setSlashState(null);
+        setMentionState({
+          open: true,
+          query,
+          rangeFrom,
+          rangeTo,
+          coords: { top: coords.bottom, left: coords.left },
+        });
+        return;
+      } else {
+        setMentionState(null);
       }
 
       // Check '/' trigger at start of block or after space
@@ -215,6 +247,7 @@ export const NoteEditor: React.FC<{
       if (!ed.state.selection.empty) {
         setSlashState(null);
         setPageLinkState(null);
+        setMentionState(null);
       }
     },
   });
@@ -234,6 +267,7 @@ export const NoteEditor: React.FC<{
       editor.commands.setContent(initialContent, false);
       setSlashState(null);
       setPageLinkState(null);
+      setMentionState(null);
       suppressUpdateRef.current = false;
     }
   }, [editor, pageId, initialContent]);
@@ -299,6 +333,45 @@ export const NoteEditor: React.FC<{
     setPageLinkState(null);
   };
 
+  const handleSelectMention = (sel: MentionSelection) => {
+    if (!editor || !mentionState) return;
+    const chain = editor.chain().focus();
+    if (mentionState.rangeTo > mentionState.rangeFrom) {
+      chain.deleteRange({
+        from: mentionState.rangeFrom,
+        to: mentionState.rangeTo,
+      });
+    }
+    if (sel.kind === 'date') {
+      chain
+        .insertContent([
+          {
+            type: 'dateMention',
+            attrs: {
+              isoDate: sel.isoDate,
+              reminder: sel.reminder,
+            },
+          },
+          { type: 'text', text: ' ' },
+        ])
+        .run();
+    } else {
+      chain
+        .insertContent([
+          {
+            type: 'pageLink',
+            attrs: {
+              pageId: sel.page.id,
+              fallbackTitle: sel.page.title || 'Untitled',
+            },
+          },
+          { type: 'text', text: ' ' },
+        ])
+        .run();
+    }
+    setMentionState(null);
+  };
+
   if (!editor) return null;
 
   return (
@@ -352,6 +425,16 @@ export const NoteEditor: React.FC<{
           coords={pageLinkState.coords}
           onSelect={handleSelectPageLink}
           onClose={() => setPageLinkState(null)}
+        />
+      )}
+
+      {mentionState?.open && !readOnly && !isPrintMode && (
+        <MentionMenu
+          query={mentionState.query}
+          pages={treeNodes}
+          coords={mentionState.coords}
+          onSelect={handleSelectMention}
+          onClose={() => setMentionState(null)}
         />
       )}
     </div>
