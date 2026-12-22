@@ -70,3 +70,15 @@
 - [x] **Milestone 3 — Extra Views (`Calendar`, `Timeline`, `Chart`)** — Extended `DatabaseViewType` & `DatabaseViewConfig` in `shared/types.ts` and built `CalendarView.tsx` (month grid, Side Peek click, `+` row on date), `TimelineView.tsx` (horizontal date-range bars, group lanes, Day/Week/Month zoom toggle), and `ChartView.tsx` (responsive SVG Bar/Line/Pie charts summarizing groupBy by count/sum/avg), wired into `DatabaseWorkspaceView.tsx`.
 - [x] **Milestone 4 — Linked Database Views & Form View** — Built `FormView.tsx` (centered entry form with immediate row creation, two-way relation sync, and shareable link copy) and `LinkedDatabaseBlock.tsx` (`/linked-db` TipTap block embedding a live source database with independent local view types, filters, and sorts), wired into `shared/types.ts`, `DatabaseWorkspaceView.tsx`, `editorExtensions.ts`, `SlashMenu.tsx`, and `shared/markdownSerializer.ts`.
 - [x] **Verification — Extend `scripts/verify.ts`, Typecheck, Build, Verify & Clean Commit** — Added Part 5B unit tests (safe AST formula engine + unsafe expression rejection, two-way relation sync + rollup + formula-over-rollup) and Playwright E2E checks (Calendar/Timeline/SVG Chart views, Form submission creating a row, `/linked-db` live embedding) in `scripts/verify.ts`; `npx tsc --noEmit`, `npm run build`, and `npm run verify` (28/28 passed, 0 failed, 0 console/page errors) all clean.
+
+---
+
+# NoteForge Overhaul — Part 6 Progress (Power Workflows, PWA & Final Polish)
+
+## Milestones (Part 6)
+- [x] **Milestone 1 — Global Full-Text Search & Filters (`QuickFindModal.tsx`)** — Added in-memory `src/search/searchIndex.ts` synced with `StorageAdapter` (titles, headings, body text, code, math, database rows), upgraded `QuickFindModal.tsx` with `Title only` & `In current page` filter chips, `Best`/`Edited`/`Created` sorting, match category badges, and highlighted `<mark>` snippets; wired `treeNodes`/`activePage` in `App.tsx`.
+- [ ] **Milestone 2 — Inline `@` Mentions (Dates & Pages)**
+- [ ] **Milestone 3 — Arbitrary File Attachments & Inline Previews**
+- [ ] **Milestone 4 — Offline PWA Support**
+- [ ] **Milestone 5 — Power Shortcuts, Spellcheck Toggle, Page Stats & Icon Polish**
+- [ ] **Verification — Extend `scripts/verify.ts`, Typecheck, Build, Verify & Clean Commit**

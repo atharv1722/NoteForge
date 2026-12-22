@@ -1544,6 +1544,9 @@ export const WorkspaceApp: React.FC = () => {
         {/* Quick Find Modal (Ctrl+P / Ctrl+K) */}
         <QuickFindModal
           open={searchOpen}
+          treeNodes={treeNodes}
+          activePageId={activePage?.id ?? null}
+          activePage={activePage}
           onClose={() => setSearchOpen(false)}
           onSelectPage={(id, options) => {
             handleNavigateTarget(id, options);

@@ -1,17 +1,99 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { ChevronRight, Plus, Search, X } from 'lucide-react';
-import type { SearchResultItem } from '../../../shared/types';
-import { storage } from '../../storage';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ChevronRight,
+  Clock,
+  FileText,
+  Filter,
+  Loader2,
+  Plus,
+  Search,
+  X,
+} from 'lucide-react';
+import type { PageDocument, TreeNodeMeta } from '../../../shared/types';
+import {
+  localSearchIndex,
+  type EnhancedSearchResult,
+  type SearchSortMode,
+} from '../../search/searchIndex';
 import { PageIconView } from '../Common/PageIconView';
+
+const MATCH_TYPE_BADGE: Record<EnhancedSearchResult['matchType'], string> = {
+  title: 'Title',
+  heading: 'Heading',
+  code: 'Code',
+  math: 'Math',
+  body: 'Body',
+};
+
+const HighlightedText: React.FC<{ text: string; query: string }> = ({
+  text,
+  query,
+}) => {
+  const q = query.trim();
+  if (!q || !text) return <>{text}</>;
+  const lowerText = text.toLowerCase();
+  const lowerQ = q.toLowerCase();
+  const parts: React.ReactNode[] = [];
+  let cursor = 0;
+  let matchIdx = lowerText.indexOf(lowerQ, cursor);
+  let keyCounter = 0;
+
+  while (matchIdx !== -1) {
+    if (matchIdx > cursor) {
+      parts.push(
+        <React.Fragment key={keyCounter++}>
+          {text.slice(cursor, matchIdx)}
+        </React.Fragment>
+      );
+    }
+    parts.push(
+      <mark
+        key={keyCounter++}
+        style={{
+          backgroundColor: 'var(--notion-highlight-yellow)',
+          color: 'var(--text-primary)',
+        }}
+        className="rounded-sm px-0.5 font-medium"
+      >
+        {text.slice(matchIdx, matchIdx + q.length)}
+      </mark>
+    );
+    cursor = matchIdx + q.length;
+    matchIdx = lowerText.indexOf(lowerQ, cursor);
+  }
+
+  if (cursor < text.length) {
+    parts.push(
+      <React.Fragment key={keyCounter++}>{text.slice(cursor)}</React.Fragment>
+    );
+  }
+
+  return <>{parts}</>;
+};
 
 export const QuickFindModal: React.FC<{
   open: boolean;
+  treeNodes: TreeNodeMeta[];
+  activePageId?: string | null;
+  activePage?: PageDocument | null;
   onClose: () => void;
   onSelectPage: (pageId: string, options?: { newTab?: boolean }) => void;
   onCreatePageWithTitle: (title: string, options?: { newTab?: boolean }) => void;
-}> = ({ open, onClose, onSelectPage, onCreatePageWithTitle }) => {
+}> = ({
+  open,
+  treeNodes,
+  activePageId = null,
+  activePage = null,
+  onClose,
+  onSelectPage,
+  onCreatePageWithTitle,
+}) => {
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<SearchResultItem[]>([]);
+  const [titleOnly, setTitleOnly] = useState(false);
+  const [inCurrentPage, setInCurrentPage] = useState(false);
+  const [sortBy, setSortBy] = useState<SearchSortMode>('relevance');
+  const [indexing, setIndexing] = useState(false);
+  const [indexVersion, setIndexVersion] = useState(0);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -20,33 +102,43 @@ export const QuickFindModal: React.FC<{
     setQuery('');
     setSelectedIndex(0);
     setTimeout(() => inputRef.current?.focus(), 10);
-  }, [open]);
 
-  useEffect(() => {
-    if (!open) return;
     let cancelled = false;
-    const timer = setTimeout(async () => {
-      try {
-        const res = await storage.search(query);
-        if (!cancelled) {
-          setResults(res);
-          setSelectedIndex(0);
-        }
-      } catch (err) {
-        console.error('Quick Find failed:', err);
-      }
-    }, 60);
+    setIndexing(true);
+    void localSearchIndex
+      .syncWithStorage(treeNodes, activePage)
+      .then(() => {
+        if (!cancelled) setIndexVersion((v) => v + 1);
+      })
+      .finally(() => {
+        if (!cancelled) setIndexing(false);
+      });
 
     return () => {
       cancelled = true;
-      clearTimeout(timer);
     };
-  }, [open, query]);
+  }, [open, treeNodes, activePage]);
+
+  const results = useMemo(() => {
+    if (!open) return [];
+    // indexVersion dependency triggers recompute after async storage sync completes
+    void indexVersion;
+    return localSearchIndex.query(query, {
+      titleOnly,
+      inCurrentPage,
+      activePageId,
+      sortBy,
+    });
+  }, [open, query, titleOnly, inCurrentPage, activePageId, sortBy, indexVersion]);
+
+  useEffect(() => {
+    setSelectedIndex(0);
+  }, [query, titleOnly, inCurrentPage, sortBy]);
 
   if (!open) return null;
 
   const trimmedQuery = query.trim();
-  const hasCreateOption = true;
+  const hasCreateOption = !inCurrentPage;
   const totalCount = results.length + (hasCreateOption ? 1 : 0);
 
   const executeOption = (idx: number, newTab: boolean) => {
@@ -56,7 +148,7 @@ export const QuickFindModal: React.FC<{
         onClose();
         onSelectPage(target.pageId, { newTab });
       }
-    } else {
+    } else if (hasCreateOption) {
       onClose();
       onCreatePageWithTitle(trimmedQuery, { newTab });
     }
@@ -65,14 +157,19 @@ export const QuickFindModal: React.FC<{
   return (
     <div
       onClick={onClose}
-      className="no-print fixed inset-0 z-50 bg-black/50 flex items-start justify-center pt-[12vh] px-4 select-none"
+      className="no-print fixed inset-0 z-50 bg-black/50 flex items-start justify-center pt-[10vh] px-4 select-none"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xl rounded-xl notion-popover overflow-hidden text-textPrimary"
+        className="w-full max-w-2xl rounded-xl notion-popover overflow-hidden text-textPrimary"
       >
+        {/* Search Input Row */}
         <div className="flex items-center gap-2.5 px-3.5 py-3 border-b border-borderSubtle">
-          <Search className="w-4 h-4 text-textMuted shrink-0" />
+          {indexing ? (
+            <Loader2 className="w-4 h-4 text-accent animate-spin shrink-0" />
+          ) : (
+            <Search className="w-4 h-4 text-textMuted shrink-0" />
+          )}
           <input
             ref={inputRef}
             type="text"
@@ -97,35 +194,118 @@ export const QuickFindModal: React.FC<{
                 onClose();
               }
             }}
-            placeholder="Search pages and notes..."
+            placeholder={
+              inCurrentPage
+                ? 'Search inside current page...'
+                : 'Search titles, body text, headings, code & math...'
+            }
             className="flex-1 bg-transparent text-sm text-textPrimary placeholder:text-textSecondary focus:outline-none"
           />
           <button
             type="button"
             onClick={onClose}
+            aria-label="Close search"
             className="p-1 rounded hover:bg-hover text-textMuted hover:text-textPrimary transition"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
+        {/* Filter Chips & Sort Bar */}
+        <div className="flex items-center justify-between gap-2 flex-wrap px-3.5 py-2 border-b border-borderSubtle bg-elevated/35 text-[11px]">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <Filter className="w-3 h-3 text-textMuted mr-0.5" />
+            <button
+              type="button"
+              onClick={() => setTitleOnly((prev) => !prev)}
+              className={`px-2 py-0.5 rounded-full border transition ${
+                titleOnly
+                  ? 'border-accent bg-accent/15 text-accent font-medium'
+                  : 'border-borderSubtle text-textSecondary hover:text-textPrimary hover:bg-hover'
+              }`}
+            >
+              Title only
+            </button>
+            <button
+              type="button"
+              disabled={!activePageId}
+              onClick={() => setInCurrentPage((prev) => !prev)}
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border transition disabled:opacity-40 disabled:pointer-events-none ${
+                inCurrentPage
+                  ? 'border-accent bg-accent/15 text-accent font-medium'
+                  : 'border-borderSubtle text-textSecondary hover:text-textPrimary hover:bg-hover'
+              }`}
+            >
+              <FileText className="w-3 h-3" />
+              <span>In current page</span>
+            </button>
+          </div>
+
+          <div className="flex items-center gap-1">
+            <Clock className="w-3 h-3 text-textMuted mr-0.5" />
+            {(
+              [
+                { id: 'relevance', label: 'Best' },
+                { id: 'edited', label: 'Edited' },
+                { id: 'created', label: 'Created' },
+              ] as Array<{ id: SearchSortMode; label: string }>
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setSortBy(opt.id)}
+                className={`px-2 py-0.5 rounded transition ${
+                  sortBy === opt.id
+                    ? 'bg-hover text-textPrimary font-medium'
+                    : 'text-textMuted hover:text-textPrimary'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Results */}
         <div className="max-h-[55vh] overflow-y-auto p-1.5 space-y-0.5">
           {results.length > 0 && (
-            <div className="px-2.5 py-1 text-[11px] text-textMuted">
-              {trimmedQuery ? 'Best matches' : 'Recent pages'}
+            <div className="px-2.5 py-1 text-[11px] text-textMuted flex items-center justify-between">
+              <span>
+                {inCurrentPage
+                  ? `Matches in current page (${results.length})`
+                  : trimmedQuery
+                  ? `Best matches (${results.length})`
+                  : sortBy === 'created'
+                  ? 'Recently created'
+                  : 'Recent pages'}
+              </span>
+            </div>
+          )}
+
+          {trimmedQuery && results.length === 0 && !indexing && (
+            <div className="px-3 py-6 text-center text-xs text-textMuted">
+              No matches found for &ldquo;{trimmedQuery}&rdquo;
+              {titleOnly ? ' in page titles' : ''}
+              {inCurrentPage ? ' on this page' : ''}.
             </div>
           )}
 
           {results.map((item, idx) => {
             const isSelected = idx === selectedIndex;
+            const dateLabel =
+              sortBy === 'created' && item.createdAt
+                ? new Date(item.createdAt).toLocaleDateString()
+                : item.updatedAt
+                ? new Date(item.updatedAt).toLocaleDateString()
+                : '';
+
             return (
               <button
-                key={item.pageId}
+                key={item.key}
                 type="button"
+                data-search-result={item.pageId}
                 onMouseEnter={() => setSelectedIndex(idx)}
-                onClick={(e) =>
-                  executeOption(idx, e.ctrlKey || e.metaKey)
-                }
+                onClick={(e) => executeOption(idx, e.ctrlKey || e.metaKey)}
                 onAuxClick={(e) => {
                   if (e.button === 1) {
                     e.preventDefault();
@@ -136,7 +316,7 @@ export const QuickFindModal: React.FC<{
                   isSelected ? 'bg-hover' : 'hover:bg-hover/60'
                 }`}
               >
-                <div className="flex items-start gap-2.5 min-w-0">
+                <div className="flex items-start gap-2.5 min-w-0 flex-1">
                   <div className="mt-0.5 shrink-0">
                     <PageIconView
                       icon={item.icon}
@@ -144,55 +324,77 @@ export const QuickFindModal: React.FC<{
                       className="text-textMuted"
                     />
                   </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1 text-xs font-medium text-textPrimary truncate">
-                      {item.breadcrumb.map((crumb, cIdx) => (
-                        <React.Fragment key={cIdx}>
-                          <span className="text-textMuted font-normal truncate max-w-[120px]">
-                            {crumb}
-                          </span>
-                          <ChevronRight className="w-3 h-3 text-textMuted shrink-0" />
-                        </React.Fragment>
-                      ))}
-                      <span className="truncate">
-                        {item.title || 'Untitled'}
-                      </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 text-xs font-medium text-textPrimary min-w-0">
+                      <div className="flex items-center gap-1 truncate min-w-0">
+                        {item.breadcrumb.map((crumb, cIdx) => (
+                          <React.Fragment key={cIdx}>
+                            <span className="text-textMuted font-normal truncate max-w-[100px]">
+                              {crumb}
+                            </span>
+                            <ChevronRight className="w-3 h-3 text-textMuted shrink-0" />
+                          </React.Fragment>
+                        ))}
+                        <span className="truncate">
+                          <HighlightedText
+                            text={item.title || 'Untitled'}
+                            query={trimmedQuery}
+                          />
+                        </span>
+                      </div>
+
+                      {trimmedQuery && (
+                        <span className="px-1.5 py-0.2 rounded bg-canvas border border-borderSubtle text-[9px] font-medium text-textMuted shrink-0">
+                          {MATCH_TYPE_BADGE[item.matchType]}
+                        </span>
+                      )}
                     </div>
+
                     {item.snippet && (
-                      <div className="text-[11px] text-textSecondary truncate mt-0.5">
-                        {item.snippet}
+                      <div className="text-[11px] text-textSecondary line-clamp-2 mt-0.5 leading-snug">
+                        <HighlightedText
+                          text={item.snippet}
+                          query={trimmedQuery}
+                        />
                       </div>
                     )}
                   </div>
                 </div>
+
+                {dateLabel && (
+                  <span className="text-[10px] text-textMuted shrink-0 mt-0.5">
+                    {dateLabel}
+                  </span>
+                )}
               </button>
             );
           })}
 
-          {/* Create "<query>" option */}
-          <button
-            type="button"
-            onMouseEnter={() => setSelectedIndex(results.length)}
-            onClick={(e) =>
-              executeOption(results.length, e.ctrlKey || e.metaKey)
-            }
-            className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-left text-xs transition ${
-              selectedIndex === results.length
-                ? 'bg-hover text-textPrimary font-medium'
-                : 'text-textSecondary hover:bg-hover/60 hover:text-textPrimary'
-            }`}
-          >
-            <Plus className="w-3.5 h-3.5 text-accent shrink-0" />
-            <span className="truncate">
-              {trimmedQuery
-                ? `Create "${trimmedQuery}"`
-                : 'New blank page'}
-            </span>
-          </button>
+          {hasCreateOption && (
+            <button
+              type="button"
+              onMouseEnter={() => setSelectedIndex(results.length)}
+              onClick={(e) =>
+                executeOption(results.length, e.ctrlKey || e.metaKey)
+              }
+              className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-left text-xs transition ${
+                selectedIndex === results.length
+                  ? 'bg-hover text-textPrimary font-medium'
+                  : 'text-textSecondary hover:bg-hover/60 hover:text-textPrimary'
+              }`}
+            >
+              <Plus className="w-3.5 h-3.5 text-accent shrink-0" />
+              <span className="truncate">
+                {trimmedQuery
+                  ? `Create "${trimmedQuery}"`
+                  : 'New blank page'}
+              </span>
+            </button>
+          )}
         </div>
 
         <div className="px-3.5 py-2 border-t border-borderSubtle flex items-center justify-between text-[11px] text-textMuted">
-          <span>↑↓ Select • Enter Open • Ctrl+Enter Open in new tab</span>
+          <span>↑↓ Select • Enter Open • Ctrl+Enter New tab</span>
           <span>Esc</span>
         </div>
       </div>
