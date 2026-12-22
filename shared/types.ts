@@ -61,7 +61,31 @@ export type DatabasePropertyType =
   | 'date'
   | 'checkbox'
   | 'url'
-  | 'status';
+  | 'status'
+  | 'relation'
+  | 'rollup';
+
+export type RollupAggregation =
+  | 'count'
+  | 'sum'
+  | 'avg'
+  | 'min'
+  | 'max'
+  | 'percent_checked'
+  | 'unique_values';
+
+export interface DatabaseRelationConfig {
+  targetPageId: string;
+  twoWay?: boolean;
+  reciprocalPropertyId?: string | null;
+  reciprocalPropertyName?: string;
+}
+
+export interface DatabaseRollupConfig {
+  relationPropertyId: string;
+  targetPropertyId: string;
+  aggregation: RollupAggregation;
+}
 
 export interface DatabaseSelectOption {
   id: string;
@@ -75,6 +99,8 @@ export interface DatabasePropertySchema {
   type: DatabasePropertyType;
   width?: number;
   options?: DatabaseSelectOption[];
+  relationConfig?: DatabaseRelationConfig;
+  rollupConfig?: DatabaseRollupConfig;
 }
 
 export type DatabaseCellValue = string | number | boolean | string[] | null;

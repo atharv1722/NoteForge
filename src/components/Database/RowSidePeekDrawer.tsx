@@ -10,12 +10,16 @@ import type {
 } from '../../../shared/types';
 import { getTitleProperty } from '../../database/databaseHelpers';
 import { NoteEditor } from '../Editor/NoteEditor';
-import { DatabaseCellEditor } from './DatabaseCellEditor';
+import {
+  DatabaseCellEditor,
+  type DatabaseEvalContext,
+} from './DatabaseCellEditor';
 
 export const RowSidePeekDrawer: React.FC<{
   row: DatabaseRow | null;
   properties: DatabasePropertySchema[];
   treeNodes: TreeNodeMeta[];
+  evalContext?: DatabaseEvalContext;
   readOnly?: boolean;
   onUpdateCell: (rowId: string, propertyId: string, value: DatabaseCellValue) => void;
   onAddPropertyOption: (propertyId: string, label: string, color: NotionColorId) => void;
@@ -27,6 +31,7 @@ export const RowSidePeekDrawer: React.FC<{
   row,
   properties,
   treeNodes,
+  evalContext,
   readOnly = false,
   onUpdateCell,
   onAddPropertyOption,
@@ -114,6 +119,8 @@ export const RowSidePeekDrawer: React.FC<{
                 <DatabaseCellEditor
                   property={prop}
                   value={row.values[prop.id] ?? null}
+                  row={row}
+                  evalContext={evalContext}
                   onChange={(val) => {
                     if (!readOnly) onUpdateCell(row.id, prop.id, val);
                   }}

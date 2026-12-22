@@ -59,3 +59,14 @@
 - [x] **Milestone 3 — Filter, Sort, Group Toolbar & Side Peek Modal** — Built `DatabaseToolbar.tsx` (AND/OR Filter builder, multi-property Sort stack, Group by selector, Properties visibility toggle) and `RowSidePeekDrawer.tsx` (right-side drawer editing all row properties + full TipTap `<NoteEditor>` body + `Open as full page`).
 - [x] **Milestone 4 — CSV-to-Database Import** — Added `src/importers/csvToDatabase.ts` (auto-infers `title`, `number`, `checkbox`, `select`, `date`, `url`, `text` columns) and wired CSV import mode selection (`Structured Database` vs `Static Table Page`) in `notionZipImporter.ts` and `ImportModal.tsx`.
 - [x] **Verification — Extend `scripts/verify.ts`, Typecheck, Build, Verify & Clean Commit** — Added CSV-to-Database unit test and Part 5A E2E checks (filter, sort, Table/Board/List/Gallery views, Board move, Side Peek) to `scripts/verify.ts`; `npx tsc --noEmit`, `npm run build`, and `npm run verify` (23/23 passed, 0 failed, 0 console/page errors) all clean.
+
+---
+
+# NoteForge Overhaul — Part 5B Progress (Advanced Database Features)
+
+## Milestones (Part 5B)
+- [x] **Milestone 1 — Two-Way Relations & Rollups** — Added `relation` & `rollup` schema types in `shared/types.ts`, built reactive `databaseStore.ts` and `relationRollupEngine.ts` (two-way reciprocal column creation/sync + live `count`/`sum`/`avg`/`min`/`max`/`percent_checked`/`unique_values` rollups), and wired UI in `DatabaseCellEditor.tsx`, `DatabaseWorkspaceView.tsx`, `RowSidePeekDrawer.tsx`, `databaseHelpers.ts`, and `App.tsx`.
+- [ ] **Milestone 2 — Safe Formula Engine (No `eval()`)**
+- [ ] **Milestone 3 — Extra Views (`Calendar`, `Timeline`, `Chart`)**
+- [ ] **Milestone 4 — Linked Database Views & Form View**
+- [ ] **Verification — Extend `scripts/verify.ts`, Typecheck, Build, Verify & Clean Commit**

@@ -1,15 +1,29 @@
 import React, { useState } from 'react';
-import { ExternalLink, Plus, X } from 'lucide-react';
+import { ArrowUpRight, ExternalLink, Plus, X } from 'lucide-react';
 import type {
   DatabaseCellValue,
+  DatabaseData,
   DatabasePropertySchema,
+  DatabaseRow,
   NotionColorId,
 } from '../../../shared/types';
 import {
   getOptionForValue,
+  getRowTitle,
   makeDbId,
   OPTION_COLORS,
 } from '../../database/databaseHelpers';
+import type { DatabaseRegistryEntry } from '../../database/databaseStore';
+import {
+  computeRollupValue,
+  resolveTargetDatabase,
+} from '../../database/relationRollupEngine';
+
+export interface DatabaseEvalContext {
+  currentPageId?: string;
+  currentDb: DatabaseData;
+  registry?: Map<string, DatabaseRegistryEntry>;
+}
 
 export const OptionPill: React.FC<{
   label: string;
@@ -39,10 +53,103 @@ export const OptionPill: React.FC<{
   </span>
 );
 
+const RollupDisplay: React.FC<{
+  property: DatabasePropertySchema;
+  computed: DatabaseCellValue;
+}> = ({ property, computed }) => {
+  const agg = property.rollupConfig?.aggregation ?? 'count';
+  if (agg === 'percent_checked') {
+    const pct = typeof computed === 'number' ? computed : 0;
+    return (
+      <div className="flex items-center gap-2 min-w-[84px]">
+        <div className="flex-1 h-1.5 rounded-full bg-hover overflow-hidden">
+          <div
+            style={{ width: `${Math.max(0, Math.min(100, pct))}%` }}
+            className="h-full bg-accent transition-all"
+          />
+        </div>
+        <span className="font-mono text-[11px] text-textSecondary shrink-0">
+          {pct}%
+        </span>
+      </div>
+    );
+  }
+
+  if (agg === 'unique_values') {
+    const arr = Array.isArray(computed) ? computed : [];
+    if (arr.length === 0) {
+      return <span className="text-xs text-textMuted">—</span>;
+    }
+    return (
+      <div className="flex items-center gap-1 flex-wrap">
+        {arr.map((item) => (
+          <OptionPill key={item} label={item} color="gray" />
+        ))}
+      </div>
+    );
+  }
+
+  if (computed === null || computed === undefined || computed === '') {
+    return <span className="text-xs text-textMuted">—</span>;
+  }
+  return (
+    <span className="font-mono text-xs text-textPrimary">{String(computed)}</span>
+  );
+};
+
 export const DatabaseCellReadView: React.FC<{
   property: DatabasePropertySchema;
   value: DatabaseCellValue;
-}> = ({ property, value }) => {
+  row?: DatabaseRow;
+  evalContext?: DatabaseEvalContext;
+}> = ({ property, value, row, evalContext }) => {
+  if (property.type === 'relation') {
+    const ids = Array.isArray(value) ? value : [];
+    if (ids.length === 0) return null;
+    const targetDb = evalContext
+      ? resolveTargetDatabase(
+          property.relationConfig?.targetPageId,
+          evalContext.currentPageId,
+          evalContext.currentDb,
+          evalContext.registry
+        )
+      : null;
+    return (
+      <div className="flex items-center gap-1 flex-wrap">
+        {ids.map((id) => {
+          const targetRow = targetDb?.rows.find((r) => r.id === id);
+          const title =
+            targetRow && targetDb
+              ? getRowTitle(targetRow, targetDb.properties)
+              : 'Linked row';
+          return (
+            <span
+              key={id}
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-hover/80 border border-borderSubtle text-[11px] text-textPrimary max-w-[160px] truncate"
+            >
+              <ArrowUpRight className="w-2.5 h-2.5 text-textMuted shrink-0" />
+              <span className="truncate">{title}</span>
+            </span>
+          );
+        })}
+      </div>
+    );
+  }
+
+  if (property.type === 'rollup') {
+    const computed =
+      row && evalContext
+        ? computeRollupValue({
+            row,
+            rollupProp: property,
+            currentPageId: evalContext.currentPageId,
+            currentDb: evalContext.currentDb,
+            registry: evalContext.registry,
+          })
+        : value;
+    return <RollupDisplay property={property} computed={computed} />;
+  }
+
   if (property.type === 'checkbox') {
     return (
       <input
@@ -106,9 +213,164 @@ export const DatabaseCellEditor: React.FC<{
   value: DatabaseCellValue;
   onChange: (nextVal: DatabaseCellValue) => void;
   onAddOption?: (newLabel: string, color: NotionColorId) => void;
+  row?: DatabaseRow;
+  evalContext?: DatabaseEvalContext;
   compact?: boolean;
-}> = ({ property, value, onChange, onAddOption, compact = false }) => {
+}> = ({
+  property,
+  value,
+  onChange,
+  onAddOption,
+  row,
+  evalContext,
+  compact = false,
+}) => {
   const [newTag, setNewTag] = useState('');
+  const [relPickerOpen, setRelPickerOpen] = useState(false);
+  const [relSearch, setRelSearch] = useState('');
+
+  if (property.type === 'rollup') {
+    const computed =
+      row && evalContext
+        ? computeRollupValue({
+            row,
+            rollupProp: property,
+            currentPageId: evalContext.currentPageId,
+            currentDb: evalContext.currentDb,
+            registry: evalContext.registry,
+          })
+        : value;
+    return <RollupDisplay property={property} computed={computed} />;
+  }
+
+  if (property.type === 'relation') {
+    const linkedIds = Array.isArray(value) ? value : [];
+    const targetDb = evalContext
+      ? resolveTargetDatabase(
+          property.relationConfig?.targetPageId,
+          evalContext.currentPageId,
+          evalContext.currentDb,
+          evalContext.registry
+        )
+      : null;
+
+    if (!property.relationConfig?.targetPageId || !targetDb) {
+      return (
+        <span className="text-[11px] text-textMuted italic">
+          Select target DB in column header
+        </span>
+      );
+    }
+
+    const toggleLinkedRow = (targetRowId: string) => {
+      if (linkedIds.includes(targetRowId)) {
+        onChange(linkedIds.filter((id) => id !== targetRowId));
+      } else {
+        onChange([...linkedIds, targetRowId]);
+      }
+    };
+
+    const filteredCandidates = targetDb.rows.filter((cand) => {
+      if (!relSearch.trim()) return true;
+      return getRowTitle(cand, targetDb.properties)
+        .toLowerCase()
+        .includes(relSearch.trim().toLowerCase());
+    });
+
+    return (
+      <div className="relative flex items-center gap-1 flex-wrap w-full">
+        {linkedIds.map((id) => {
+          const targetRow = targetDb.rows.find((r) => r.id === id);
+          if (!targetRow) return null;
+          const title = getRowTitle(targetRow, targetDb.properties);
+          return (
+            <span
+              key={id}
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-hover/80 border border-borderSubtle text-[11px] text-textPrimary max-w-[160px] truncate"
+            >
+              <ArrowUpRight className="w-2.5 h-2.5 text-accent shrink-0" />
+              <span className="truncate">{title}</span>
+              <button
+                type="button"
+                title="Unlink row"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  toggleLinkedRow(id);
+                }}
+                className="hover:text-[var(--notion-text-red)] shrink-0"
+              >
+                <X className="w-2.5 h-2.5" />
+              </button>
+            </span>
+          );
+        })}
+
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setRelPickerOpen((prev) => !prev);
+          }}
+          className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded hover:bg-hover text-[11px] text-textMuted hover:text-textPrimary transition"
+        >
+          <Plus className="w-3 h-3" />
+          {linkedIds.length === 0 && <span>Link</span>}
+        </button>
+
+        {relPickerOpen && (
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="absolute left-0 top-full mt-1 z-50 w-56 rounded-lg notion-popover p-2 space-y-1.5 text-xs"
+          >
+            <div className="flex items-center justify-between gap-1">
+              <input
+                type="text"
+                value={relSearch}
+                onChange={(e) => setRelSearch(e.target.value)}
+                placeholder="Search rows..."
+                autoFocus
+                className="flex-1 px-2 py-1 rounded bg-canvas border border-borderSubtle text-xs text-textPrimary focus:outline-none focus:border-accent"
+              />
+              <button
+                type="button"
+                onClick={() => setRelPickerOpen(false)}
+                className="p-1 rounded hover:bg-hover text-textMuted"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </div>
+            <div className="max-h-44 overflow-y-auto space-y-0.5">
+              {filteredCandidates.length === 0 ? (
+                <div className="px-2 py-2 text-[11px] text-textMuted text-center">
+                  No matching rows
+                </div>
+              ) : (
+                filteredCandidates.map((cand) => {
+                  const selected = linkedIds.includes(cand.id);
+                  const candTitle = getRowTitle(cand, targetDb.properties);
+                  return (
+                    <button
+                      key={cand.id}
+                      type="button"
+                      onClick={() => toggleLinkedRow(cand.id)}
+                      className={`w-full flex items-center justify-between gap-2 px-2 py-1 rounded text-left transition ${
+                        selected
+                          ? 'bg-accent/15 text-accent font-medium'
+                          : 'hover:bg-hover text-textPrimary'
+                      }`}
+                    >
+                      <span className="truncate">{candTitle}</span>
+                      {selected && <span className="text-[10px]">Linked</span>}
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   if (property.type === 'checkbox') {
     return (
@@ -286,13 +548,27 @@ export const DatabaseCellEditor: React.FC<{
 
 export function createPropertyWithDefaults(
   name: string,
-  type: DatabasePropertySchema['type']
+  type: DatabasePropertySchema['type'],
+  defaults?: {
+    targetPageId?: string;
+    relationPropertyId?: string;
+    targetPropertyId?: string;
+  }
 ): DatabasePropertySchema {
   const base: DatabasePropertySchema = {
     id: makeDbId('prop'),
     name: name.trim() || 'Property',
     type,
-    width: type === 'checkbox' ? 84 : type === 'number' ? 105 : 150,
+    width:
+      type === 'checkbox'
+        ? 84
+        : type === 'number'
+        ? 105
+        : type === 'relation'
+        ? 175
+        : type === 'rollup'
+        ? 140
+        : 150,
   };
   if (type === 'select' || type === 'multi_select') {
     base.options = [
@@ -305,6 +581,18 @@ export function createPropertyWithDefaults(
       { id: makeDbId('opt'), label: 'In progress', color: 'blue' },
       { id: makeDbId('opt'), label: 'Done', color: 'green' },
     ];
+  } else if (type === 'relation') {
+    base.relationConfig = {
+      targetPageId: defaults?.targetPageId ?? '',
+      twoWay: false,
+      reciprocalPropertyId: null,
+    };
+  } else if (type === 'rollup') {
+    base.rollupConfig = {
+      relationPropertyId: defaults?.relationPropertyId ?? '',
+      targetPropertyId: defaults?.targetPropertyId ?? '',
+      aggregation: 'count',
+    };
   }
   return base;
 }

@@ -26,6 +26,8 @@ export const PROPERTY_TYPE_LABELS: Record<DatabasePropertyType, string> = {
   date: 'Date',
   checkbox: 'Checkbox',
   url: 'URL',
+  relation: 'Relation',
+  rollup: 'Rollup',
 };
 
 export const OPTION_COLORS: NotionColorId[] = [
@@ -153,8 +155,8 @@ export function createEmptyRow(
   const values: Record<string, DatabaseCellValue> = {};
   for (const prop of properties) {
     if (prop.type === 'checkbox') values[prop.id] = false;
-    else if (prop.type === 'multi_select') values[prop.id] = [];
-    else if (prop.type === 'number') values[prop.id] = null;
+    else if (prop.type === 'multi_select' || prop.type === 'relation') values[prop.id] = [];
+    else if (prop.type === 'number' || prop.type === 'rollup') values[prop.id] = null;
     else if (prop.type === 'status') values[prop.id] = prop.options?.[0]?.label ?? '';
     else values[prop.id] = '';
   }
@@ -205,11 +207,20 @@ export function getOperatorsForPropertyType(
         { value: 'is_unchecked', label: 'is unchecked' },
       ];
     case 'number':
+    case 'rollup':
       return [
         { value: 'equals', label: '=' },
         { value: 'not_equals', label: '≠' },
         { value: 'gt', label: '>' },
         { value: 'lt', label: '<' },
+        { value: 'contains', label: 'contains' },
+        { value: 'is_empty', label: 'is empty' },
+        { value: 'is_not_empty', label: 'is not empty' },
+      ];
+    case 'relation':
+      return [
+        { value: 'contains', label: 'contains' },
+        { value: 'not_contains', label: 'does not contain' },
         { value: 'is_empty', label: 'is empty' },
         { value: 'is_not_empty', label: 'is not empty' },
       ];
@@ -233,13 +244,22 @@ export function getOperatorsForPropertyType(
   }
 }
 
+export type CellValueResolver = (
+  row: DatabaseRow,
+  prop: DatabasePropertySchema
+) => DatabaseCellValue;
+
 export function evaluateFilterRule(
   row: DatabaseRow,
   rule: DatabaseFilterRule,
-  prop: DatabasePropertySchema | undefined
+  prop: DatabasePropertySchema | undefined,
+  resolveValue?: CellValueResolver
 ): boolean {
   if (!prop) return true;
-  const raw = row.values[rule.propertyId];
+  const raw = resolveValue ? resolveValue(row, prop) : row.values[rule.propertyId];
+  const isNumericLike =
+    prop.type === 'number' ||
+    (prop.type === 'rollup' && typeof raw === 'number');
   const strVal = Array.isArray(raw)
     ? raw.join(', ')
     : raw === null || raw === undefined
@@ -258,7 +278,7 @@ export function evaluateFilterRule(
     case 'is_not_empty':
       return Array.isArray(raw) ? raw.length > 0 : normVal !== '';
     case 'equals':
-      if (prop.type === 'number') {
+      if (isNumericLike) {
         const a = Number(raw);
         const b = Number(rule.value);
         return Number.isFinite(a) && Number.isFinite(b) && a === b;
@@ -268,7 +288,7 @@ export function evaluateFilterRule(
       }
       return normVal === target;
     case 'not_equals':
-      if (prop.type === 'number') {
+      if (isNumericLike) {
         const a = Number(raw);
         const b = Number(rule.value);
         return !Number.isFinite(a) || !Number.isFinite(b) || a !== b;
@@ -298,7 +318,8 @@ export function evaluateFilterRule(
 export function applyViewFiltersAndSorts(
   rows: DatabaseRow[],
   properties: DatabasePropertySchema[],
-  view: DatabaseViewConfig
+  view: DatabaseViewConfig,
+  resolveValue?: CellValueResolver
 ): DatabaseRow[] {
   const propMap = new Map(properties.map((p) => [p.id, p]));
 
@@ -308,11 +329,11 @@ export function applyViewFiltersAndSorts(
     filtered = rows.filter((row) => {
       if (view.filterCombinator === 'or') {
         return view.filters.some((rule) =>
-          evaluateFilterRule(row, rule, propMap.get(rule.propertyId))
+          evaluateFilterRule(row, rule, propMap.get(rule.propertyId), resolveValue)
         );
       }
       return view.filters.every((rule) =>
-        evaluateFilterRule(row, rule, propMap.get(rule.propertyId))
+        evaluateFilterRule(row, rule, propMap.get(rule.propertyId), resolveValue)
       );
     });
   }
@@ -322,15 +343,17 @@ export function applyViewFiltersAndSorts(
   return [...filtered].sort((a, b) => {
     for (const sort of view.sorts) {
       const prop = propMap.get(sort.propertyId);
-      const va = a.values[sort.propertyId];
-      const vb = b.values[sort.propertyId];
+      const va =
+        prop && resolveValue ? resolveValue(a, prop) : a.values[sort.propertyId];
+      const vb =
+        prop && resolveValue ? resolveValue(b, prop) : b.values[sort.propertyId];
       const dir = sort.direction === 'desc' ? -1 : 1;
 
-      if (prop?.type === 'number') {
+      if (prop?.type === 'number' || (typeof va === 'number' || typeof vb === 'number')) {
         const na = va === null || va === '' || va === undefined ? -Infinity : Number(va);
         const nb = vb === null || vb === '' || vb === undefined ? -Infinity : Number(vb);
         if (na !== nb) return (na - nb) * dir;
-      } else if (prop?.type === 'checkbox') {
+      } else if (prop?.type === 'checkbox' || typeof va === 'boolean' || typeof vb === 'boolean') {
         const ba = va ? 1 : 0;
         const bb = vb ? 1 : 0;
         if (ba !== bb) return (ba - bb) * dir;

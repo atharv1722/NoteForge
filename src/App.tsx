@@ -46,6 +46,7 @@ import {
   createDefaultDatabaseData,
   getRowTitle,
 } from './database/databaseHelpers';
+import { databaseStore } from './database/databaseStore';
 import { ImageLightboxModal } from './components/Modals/ImageLightboxModal';
 import { FilePlus2, Loader2 } from 'lucide-react';
 
@@ -1104,16 +1105,30 @@ export const WorkspaceApp: React.FC = () => {
     }
   };
 
+  useEffect(() => {
+    return databaseStore.subscribe(() => {
+      const curr = activePageRef.current;
+      if (!curr || curr.pageType !== 'database') return;
+      const entry = databaseStore.getEntry(curr.id);
+      if (entry && entry.database !== curr.database) {
+        setActivePage((prev) =>
+          prev && prev.id === curr.id
+            ? { ...prev, database: entry.database }
+            : prev
+        );
+      }
+    });
+  }, []);
+
   const handleUpdateDatabase = async (nextDb: DatabaseData) => {
     if (!activePage) return;
     setActivePage((prev) =>
       prev && prev.id === activePage.id ? { ...prev, database: nextDb } : prev
     );
-    try {
-      await storage.updatePage(activePage.id, { database: nextDb });
-    } catch (err) {
-      console.error('Failed to save database:', err);
-    }
+    await databaseStore.persistDatabase(activePage.id, nextDb, {
+      title: activePage.title,
+      icon: activePage.icon,
+    });
   };
 
   const handleOpenRowAsFullPage = async (
@@ -1429,6 +1444,9 @@ export const WorkspaceApp: React.FC = () => {
                 >
                   {activePage.pageType === 'database' && activePage.database ? (
                     <DatabaseWorkspaceView
+                      pageId={activePage.id}
+                      pageTitle={activePage.title}
+                      pageIcon={activePage.icon}
                       database={activePage.database}
                       treeNodes={treeNodes}
                       readOnly={activePrefs.locked}

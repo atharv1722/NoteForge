@@ -22,6 +22,7 @@ import type {
   DatabaseViewType,
   NotionColorId,
   ProseMirrorNode,
+  RollupAggregation,
   TreeNodeMeta,
 } from '../../../shared/types';
 import {
@@ -35,10 +36,22 @@ import {
   PROPERTY_TYPE_LABELS,
 } from '../../database/databaseHelpers';
 import {
+  databaseStore,
+  useDatabaseRegistry,
+} from '../../database/databaseStore';
+import {
+  applyRelationCellChange,
+  computeRollupValue,
+  ensureTwoWayReciprocalProperty,
+  resolveTargetDatabase,
+  ROLLUP_AGGREGATION_LABELS,
+} from '../../database/relationRollupEngine';
+import {
   createPropertyWithDefaults,
   DatabaseCellEditor,
   DatabaseCellReadView,
   OptionPill,
+  type DatabaseEvalContext,
 } from './DatabaseCellEditor';
 import { DatabaseToolbar } from './DatabaseToolbar';
 import { RowSidePeekDrawer } from './RowSidePeekDrawer';
@@ -54,18 +67,49 @@ const VIEW_TYPE_META: Record<
 };
 
 export const DatabaseWorkspaceView: React.FC<{
+  pageId?: string;
+  pageTitle?: string;
+  pageIcon?: string;
   database: DatabaseData;
   treeNodes: TreeNodeMeta[];
   readOnly?: boolean;
   onChangeDatabase: (next: DatabaseData) => void;
   onOpenRowAsFullPage: (row: DatabaseRow, properties: DatabasePropertySchema[]) => void;
 }> = ({
+  pageId,
+  pageTitle,
+  pageIcon,
   database,
   treeNodes,
   readOnly = false,
   onChangeDatabase,
   onOpenRowAsFullPage,
 }) => {
+  const registry = useDatabaseRegistry(
+    treeNodes,
+    pageId,
+    pageTitle,
+    pageIcon,
+    database
+  );
+  const evalContext: DatabaseEvalContext = useMemo(
+    () => ({
+      currentPageId: pageId,
+      currentDb: database,
+      registry,
+    }),
+    [pageId, database, registry]
+  );
+
+  const availableDatabases = useMemo(() => {
+    const dbNodes = treeNodes.filter(
+      (n) => !n.isTrashed && n.pageType === 'database'
+    );
+    return dbNodes.map((n) => ({
+      id: n.id,
+      title: n.title?.trim() || 'Untitled Database',
+    }));
+  }, [treeNodes]);
   const [sidePeekRowId, setSidePeekRowId] = useState<string | null>(null);
   const [addViewOpen, setAddViewOpen] = useState(false);
   const [renamingViewId, setRenamingViewId] = useState<string | null>(null);
@@ -94,9 +138,46 @@ export const DatabaseWorkspaceView: React.FC<{
     return list.length > 0 ? list : database.properties;
   }, [database.properties, activeView.visiblePropertyIds, titleProp.id]);
 
+  const resolveCellValue = useMemo(() => {
+    return (row: DatabaseRow, prop: DatabasePropertySchema): DatabaseCellValue => {
+      if (prop.type === 'rollup') {
+        return computeRollupValue({
+          row,
+          rollupProp: prop,
+          currentPageId: pageId,
+          currentDb: database,
+          registry,
+        });
+      }
+      if (prop.type === 'relation') {
+        const ids = Array.isArray(row.values[prop.id])
+          ? (row.values[prop.id] as string[])
+          : [];
+        const targetDb = resolveTargetDatabase(
+          prop.relationConfig?.targetPageId,
+          pageId,
+          database,
+          registry
+        );
+        if (!targetDb) return ids;
+        return ids.map((id) => {
+          const r = targetDb.rows.find((tr) => tr.id === id);
+          return r ? getRowTitle(r, targetDb.properties) : id;
+        });
+      }
+      return row.values[prop.id] ?? null;
+    };
+  }, [pageId, database, registry]);
+
   const processedRows = useMemo(
-    () => applyViewFiltersAndSorts(database.rows, database.properties, activeView),
-    [database.rows, database.properties, activeView]
+    () =>
+      applyViewFiltersAndSorts(
+        database.rows,
+        database.properties,
+        activeView,
+        resolveCellValue
+      ),
+    [database.rows, database.properties, activeView, resolveCellValue]
   );
 
   const boardGroupProp = useMemo(() => {
@@ -185,6 +266,31 @@ export const DatabaseWorkspaceView: React.FC<{
     propertyId: string,
     value: DatabaseCellValue
   ) => {
+    const prop = database.properties.find((p) => p.id === propertyId);
+    if (prop?.type === 'relation') {
+      const nextIds = Array.isArray(value) ? value : [];
+      const targetDb = resolveTargetDatabase(
+        prop.relationConfig?.targetPageId,
+        pageId,
+        database,
+        registry
+      );
+      const { updatedSourceDb, updatedTargetPageId, updatedTargetDb } =
+        applyRelationCellChange({
+          sourcePageId: pageId ?? '',
+          sourceDb: database,
+          rowId,
+          relationProp: prop,
+          nextLinkedRowIds: nextIds,
+          targetDb,
+        });
+      onChangeDatabase(updatedSourceDb);
+      if (updatedTargetPageId && updatedTargetDb) {
+        void databaseStore.persistDatabase(updatedTargetPageId, updatedTargetDb);
+      }
+      return;
+    }
+
     const now = new Date().toISOString();
     onChangeDatabase({
       ...database,
@@ -236,7 +342,30 @@ export const DatabaseWorkspaceView: React.FC<{
 
   const handleAddProperty = (e: React.FormEvent) => {
     e.preventDefault();
-    const prop = createPropertyWithDefaults(newPropName || 'Property', newPropType);
+    const firstRel = database.properties.find((p) => p.type === 'relation');
+    const defaultTargetDbId =
+      availableDatabases.find((d) => d.id !== pageId)?.id ??
+      availableDatabases[0]?.id ??
+      pageId ??
+      '';
+    const firstRelTargetDb = firstRel
+      ? resolveTargetDatabase(
+          firstRel.relationConfig?.targetPageId,
+          pageId,
+          database,
+          registry
+        )
+      : null;
+
+    const prop = createPropertyWithDefaults(
+      newPropName || PROPERTY_TYPE_LABELS[newPropType],
+      newPropType,
+      {
+        targetPageId: defaultTargetDbId,
+        relationPropertyId: firstRel?.id ?? '',
+        targetPropertyId: firstRelTargetDb?.properties[0]?.id ?? '',
+      }
+    );
     onChangeDatabase({
       ...database,
       properties: [...database.properties, prop],
@@ -248,6 +377,60 @@ export const DatabaseWorkspaceView: React.FC<{
     setNewPropName('');
     setNewPropType('text');
     setAddPropOpen(false);
+    if (prop.type === 'relation' || prop.type === 'rollup') {
+      setEditingPropId(prop.id);
+    }
+  };
+
+  const handleConfigureRelation = (
+    prop: DatabasePropertySchema,
+    nextTargetPageId: string,
+    nextTwoWay: boolean,
+    nextRecipName?: string
+  ) => {
+    if (!nextTwoWay || !nextTargetPageId || !pageId) {
+      handleUpdateProperty(prop.id, {
+        relationConfig: {
+          targetPageId: nextTargetPageId,
+          twoWay: false,
+          reciprocalPropertyId: null,
+          reciprocalPropertyName: nextRecipName,
+        },
+      });
+      return;
+    }
+
+    const targetDb = resolveTargetDatabase(
+      nextTargetPageId,
+      pageId,
+      database,
+      registry
+    );
+    if (!targetDb) {
+      handleUpdateProperty(prop.id, {
+        relationConfig: {
+          targetPageId: nextTargetPageId,
+          twoWay: true,
+          reciprocalPropertyId: prop.relationConfig?.reciprocalPropertyId ?? null,
+          reciprocalPropertyName: nextRecipName,
+        },
+      });
+      return;
+    }
+
+    const { updatedSourceDb, updatedTargetDb } = ensureTwoWayReciprocalProperty({
+      sourcePageId: pageId,
+      sourceTitle: pageTitle || 'Items',
+      sourceDb: database,
+      relationPropertyId: prop.id,
+      targetPageId: nextTargetPageId,
+      targetDb,
+      desiredReciprocalName: nextRecipName,
+    });
+    onChangeDatabase(updatedSourceDb);
+    if (nextTargetPageId !== pageId) {
+      void databaseStore.persistDatabase(nextTargetPageId, updatedTargetDb);
+    }
   };
 
   const handleUpdateProperty = (
@@ -493,6 +676,191 @@ export const DatabaseWorkspaceView: React.FC<{
                                         </option>
                                       ))}
                                   </select>
+
+                                  {/* Relation Config */}
+                                  {prop.type === 'relation' && (
+                                    <div className="space-y-1.5 pt-1.5 border-t border-borderSubtle">
+                                      <label className="block text-[10px] font-medium text-textSecondary">
+                                        Target database
+                                      </label>
+                                      <select
+                                        aria-label="Relation target database"
+                                        value={
+                                          prop.relationConfig?.targetPageId ?? ''
+                                        }
+                                        onChange={(e) =>
+                                          handleConfigureRelation(
+                                            prop,
+                                            e.target.value,
+                                            Boolean(prop.relationConfig?.twoWay),
+                                            prop.relationConfig?.reciprocalPropertyName
+                                          )
+                                        }
+                                        className="w-full px-2 py-1 rounded bg-canvas border border-borderSubtle text-xs"
+                                      >
+                                        <option value="">Select database...</option>
+                                        {availableDatabases.map((dbItem) => (
+                                          <option key={dbItem.id} value={dbItem.id}>
+                                            {dbItem.title}
+                                            {dbItem.id === pageId ? ' (this DB)' : ''}
+                                          </option>
+                                        ))}
+                                      </select>
+
+                                      <label className="flex items-center gap-1.5 text-[11px] text-textPrimary cursor-pointer pt-0.5">
+                                        <input
+                                          type="checkbox"
+                                          checked={Boolean(
+                                            prop.relationConfig?.twoWay
+                                          )}
+                                          onChange={(e) =>
+                                            handleConfigureRelation(
+                                              prop,
+                                              prop.relationConfig?.targetPageId ?? '',
+                                              e.target.checked,
+                                              prop.relationConfig?.reciprocalPropertyName
+                                            )
+                                          }
+                                          className="rounded accent-[#2383E2]"
+                                        />
+                                        <span>Two-way relation</span>
+                                      </label>
+                                    </div>
+                                  )}
+
+                                  {/* Rollup Config */}
+                                  {prop.type === 'rollup' && (() => {
+                                    const relProps = database.properties.filter(
+                                      (p) => p.type === 'relation'
+                                    );
+                                    const selectedRel = relProps.find(
+                                      (p) =>
+                                        p.id ===
+                                        prop.rollupConfig?.relationPropertyId
+                                    );
+                                    const relTargetDb = selectedRel
+                                      ? resolveTargetDatabase(
+                                          selectedRel.relationConfig?.targetPageId,
+                                          pageId,
+                                          database,
+                                          registry
+                                        )
+                                      : null;
+                                    const targetProps = relTargetDb?.properties ?? [];
+
+                                    return (
+                                      <div className="space-y-1.5 pt-1.5 border-t border-borderSubtle">
+                                        <label className="block text-[10px] font-medium text-textSecondary">
+                                          Relation
+                                        </label>
+                                        <select
+                                          aria-label="Rollup relation property"
+                                          value={
+                                            prop.rollupConfig?.relationPropertyId ??
+                                            ''
+                                          }
+                                          onChange={(e) => {
+                                            const nextRel = relProps.find(
+                                              (r) => r.id === e.target.value
+                                            );
+                                            const nextTargetDb = nextRel
+                                              ? resolveTargetDatabase(
+                                                  nextRel.relationConfig
+                                                    ?.targetPageId,
+                                                  pageId,
+                                                  database,
+                                                  registry
+                                                )
+                                              : null;
+                                            handleUpdateProperty(prop.id, {
+                                              rollupConfig: {
+                                                relationPropertyId: e.target.value,
+                                                targetPropertyId:
+                                                  nextTargetDb?.properties[0]?.id ??
+                                                  '',
+                                                aggregation:
+                                                  prop.rollupConfig?.aggregation ??
+                                                  'count',
+                                              },
+                                            });
+                                          }}
+                                          className="w-full px-2 py-1 rounded bg-canvas border border-borderSubtle text-xs"
+                                        >
+                                          <option value="">Select relation...</option>
+                                          {relProps.map((rp) => (
+                                            <option key={rp.id} value={rp.id}>
+                                              {rp.name}
+                                            </option>
+                                          ))}
+                                        </select>
+
+                                        <label className="block text-[10px] font-medium text-textSecondary">
+                                          Property
+                                        </label>
+                                        <select
+                                          aria-label="Rollup target property"
+                                          value={
+                                            prop.rollupConfig?.targetPropertyId ?? ''
+                                          }
+                                          onChange={(e) =>
+                                            handleUpdateProperty(prop.id, {
+                                              rollupConfig: {
+                                                relationPropertyId:
+                                                  prop.rollupConfig
+                                                    ?.relationPropertyId ?? '',
+                                                targetPropertyId: e.target.value,
+                                                aggregation:
+                                                  prop.rollupConfig?.aggregation ??
+                                                  'count',
+                                              },
+                                            })
+                                          }
+                                          className="w-full px-2 py-1 rounded bg-canvas border border-borderSubtle text-xs"
+                                        >
+                                          {targetProps.map((tp) => (
+                                            <option key={tp.id} value={tp.id}>
+                                              {tp.name}
+                                            </option>
+                                          ))}
+                                        </select>
+
+                                        <label className="block text-[10px] font-medium text-textSecondary">
+                                          Calculate
+                                        </label>
+                                        <select
+                                          aria-label="Rollup aggregation"
+                                          value={
+                                            prop.rollupConfig?.aggregation ?? 'count'
+                                          }
+                                          onChange={(e) =>
+                                            handleUpdateProperty(prop.id, {
+                                              rollupConfig: {
+                                                relationPropertyId:
+                                                  prop.rollupConfig
+                                                    ?.relationPropertyId ?? '',
+                                                targetPropertyId:
+                                                  prop.rollupConfig
+                                                    ?.targetPropertyId ?? '',
+                                                aggregation: e.target
+                                                  .value as RollupAggregation,
+                                              },
+                                            })
+                                          }
+                                          className="w-full px-2 py-1 rounded bg-canvas border border-borderSubtle text-xs"
+                                        >
+                                          {(
+                                            Object.keys(
+                                              ROLLUP_AGGREGATION_LABELS
+                                            ) as RollupAggregation[]
+                                          ).map((agg) => (
+                                            <option key={agg} value={agg}>
+                                              {ROLLUP_AGGREGATION_LABELS[agg]}
+                                            </option>
+                                          ))}
+                                        </select>
+                                      </div>
+                                    );
+                                  })()}
                                   <div className="flex items-center justify-between pt-1 border-t border-borderSubtle">
                                     <div className="flex items-center gap-1">
                                       <button
@@ -640,6 +1008,8 @@ export const DatabaseWorkspaceView: React.FC<{
                               <DatabaseCellEditor
                                 property={prop}
                                 value={row.values[prop.id] ?? null}
+                                row={row}
+                                evalContext={evalContext}
                                 compact
                                 onChange={(val) => {
                                   if (!readOnly)
@@ -770,6 +1140,8 @@ export const DatabaseWorkspaceView: React.FC<{
                               key={p.id}
                               property={p}
                               value={row.values[p.id] ?? null}
+                              row={row}
+                              evalContext={evalContext}
                             />
                           ))}
                       </div>
@@ -900,6 +1272,7 @@ export const DatabaseWorkspaceView: React.FC<{
         row={sidePeekRow}
         properties={database.properties}
         treeNodes={treeNodes}
+        evalContext={evalContext}
         readOnly={readOnly}
         onUpdateCell={handleUpdateCell}
         onAddPropertyOption={handleAddPropertyOption}
