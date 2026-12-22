@@ -142,7 +142,18 @@ export interface DatabaseSortRule {
   direction: 'asc' | 'desc';
 }
 
-export type DatabaseViewType = 'table' | 'board' | 'list' | 'gallery';
+export type DatabaseViewType =
+  | 'table'
+  | 'board'
+  | 'list'
+  | 'gallery'
+  | 'calendar'
+  | 'timeline'
+  | 'chart';
+
+export type TimelineZoomLevel = 'day' | 'week' | 'month';
+export type DatabaseChartType = 'bar' | 'line' | 'pie';
+export type DatabaseChartMetric = 'count' | 'sum' | 'avg';
 
 export interface DatabaseViewConfig {
   id: string;
@@ -153,6 +164,12 @@ export interface DatabaseViewConfig {
   sorts: DatabaseSortRule[];
   groupByPropertyId?: string | null;
   visiblePropertyIds: string[];
+  datePropertyId?: string | null;
+  endDatePropertyId?: string | null;
+  timelineZoom?: TimelineZoomLevel;
+  chartType?: DatabaseChartType;
+  chartMetric?: DatabaseChartMetric;
+  chartValuePropertyId?: string | null;
 }
 
 export interface DatabaseData {

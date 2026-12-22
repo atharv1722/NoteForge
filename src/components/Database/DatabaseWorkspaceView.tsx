@@ -2,6 +2,9 @@ import React, { useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  BarChart3,
+  Calendar as CalendarIcon,
+  CalendarRange,
   Columns2,
   Kanban,
   LayoutGrid,
@@ -59,6 +62,9 @@ import {
 } from './DatabaseCellEditor';
 import { DatabaseToolbar } from './DatabaseToolbar';
 import { RowSidePeekDrawer } from './RowSidePeekDrawer';
+import { CalendarView } from './views/CalendarView';
+import { TimelineView } from './views/TimelineView';
+import { ChartView } from './views/ChartView';
 
 const VIEW_TYPE_META: Record<
   DatabaseViewType,
@@ -68,6 +74,9 @@ const VIEW_TYPE_META: Record<
   board: { label: 'Board', Icon: Kanban },
   list: { label: 'List', Icon: ListIcon },
   gallery: { label: 'Gallery', Icon: LayoutGrid },
+  calendar: { label: 'Calendar', Icon: CalendarIcon },
+  timeline: { label: 'Timeline', Icon: CalendarRange },
+  chart: { label: 'Chart', Icon: BarChart3 },
 };
 
 export const DatabaseWorkspaceView: React.FC<{
@@ -235,10 +244,13 @@ export const DatabaseWorkspaceView: React.FC<{
   };
 
   const handleAddView = (type: DatabaseViewType) => {
+    const statusOrSelectId =
+      database.properties.find((p) => p.type === 'status' || p.type === 'select')?.id ??
+      null;
+    const firstDateId =
+      database.properties.find((p) => p.type === 'date')?.id ?? null;
     const groupDefault =
-      type === 'board'
-        ? (database.properties.find((p) => p.type === 'status' || p.type === 'select')?.id ?? null)
-        : null;
+      type === 'board' || type === 'chart' ? statusOrSelectId : null;
     const newView: DatabaseViewConfig = {
       id: makeDbId('view'),
       name: VIEW_TYPE_META[type].label,
@@ -248,6 +260,10 @@ export const DatabaseWorkspaceView: React.FC<{
       sorts: [],
       groupByPropertyId: groupDefault,
       visiblePropertyIds: database.properties.map((p) => p.id),
+      datePropertyId: firstDateId,
+      timelineZoom: 'week',
+      chartType: 'bar',
+      chartMetric: 'count',
     };
     onChangeDatabase({
       ...database,
@@ -590,9 +606,18 @@ export const DatabaseWorkspaceView: React.FC<{
               </button>
 
               {addViewOpen && (
-                <div className="absolute left-0 top-full mt-1 z-40 w-40 rounded-lg notion-popover p-1 text-xs">
-                  {(['table', 'board', 'list', 'gallery'] as DatabaseViewType[]).map(
-                    (vt) => {
+                <div className="absolute left-0 top-full mt-1 z-40 w-44 rounded-lg notion-popover p-1 text-xs">
+                  {(
+                    [
+                      'table',
+                      'board',
+                      'list',
+                      'gallery',
+                      'calendar',
+                      'timeline',
+                      'chart',
+                    ] as DatabaseViewType[]
+                  ).map((vt) => {
                       const IconComp = VIEW_TYPE_META[vt].Icon;
                       return (
                         <button
@@ -1314,6 +1339,70 @@ export const DatabaseWorkspaceView: React.FC<{
             </button>
           )}
         </div>
+      )}
+
+      {/* ================= 5. CALENDAR VIEW ================= */}
+      {activeView.type === 'calendar' && (
+        <CalendarView
+          rows={processedRows}
+          properties={database.properties}
+          visibleProps={visibleProps}
+          titlePropId={titleProp.id}
+          view={activeView}
+          evalContext={evalContext}
+          readOnly={readOnly}
+          onUpdateView={updateActiveView}
+          onOpenRow={(rowId) => setSidePeekRowId(rowId)}
+          onAddRowOnDate={(isoDate, datePropId) => {
+            const row = createEmptyRow(database.properties, {
+              [datePropId]: isoDate,
+            });
+            onChangeDatabase({
+              ...database,
+              rows: [...database.rows, row],
+            });
+            setSidePeekRowId(row.id);
+          }}
+          onEnsureDateProperty={() => {
+            const dp = createPropertyWithDefaults('Date', 'date');
+            onChangeDatabase({
+              ...database,
+              properties: [...database.properties, dp],
+              views: database.views.map((v) => ({
+                ...v,
+                visiblePropertyIds: [...v.visiblePropertyIds, dp.id],
+                datePropertyId: v.id === activeView.id ? dp.id : v.datePropertyId,
+              })),
+            });
+          }}
+        />
+      )}
+
+      {/* ================= 6. TIMELINE VIEW ================= */}
+      {activeView.type === 'timeline' && (
+        <TimelineView
+          rows={processedRows}
+          properties={database.properties}
+          view={activeView}
+          readOnly={readOnly}
+          onUpdateView={updateActiveView}
+          onOpenRow={(rowId) => setSidePeekRowId(rowId)}
+          onSetRowDate={(rowId, datePropId, isoDate) =>
+            handleUpdateCell(rowId, datePropId, isoDate)
+          }
+          onAddRow={() => handleAddRow()}
+        />
+      )}
+
+      {/* ================= 7. CHART VIEW ================= */}
+      {activeView.type === 'chart' && (
+        <ChartView
+          rows={processedRows}
+          properties={database.properties}
+          view={activeView}
+          resolveCellValue={resolveCellValue}
+          onUpdateView={updateActiveView}
+        />
       )}
 
       {/* Side Peek Row Drawer */}
