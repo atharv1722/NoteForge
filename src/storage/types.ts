@@ -1,5 +1,6 @@
 import type {
   AssetUploadResponse,
+  DatabaseData,
   PageComment,
   PageCover,
   PageDocument,
@@ -16,12 +17,14 @@ import type {
 
 export interface CreatePageInput {
   parentId?: string | null;
+  pageType?: 'page' | 'database';
   title?: string;
   icon?: string;
   cover?: PageCover;
   prefs?: Partial<PagePreferences>;
   isFavorite?: boolean;
   content?: ProseMirrorNode;
+  database?: DatabaseData;
 }
 
 export interface UpdatePagePatch {
@@ -29,6 +32,7 @@ export interface UpdatePagePatch {
   icon?: string;
   cover?: PageCover;
   content?: ProseMirrorNode;
+  database?: DatabaseData;
   isFavorite?: boolean;
   lastOpenedAt?: string;
   prefs?: Partial<PagePreferences>;

@@ -416,6 +416,7 @@ export class IndexedDbAdapter implements StorageAdapter {
     const newNode: TreeNodeMeta = {
       id,
       parentId,
+      pageType: input.pageType ?? (input.database ? 'database' : 'page'),
       title,
       icon,
       cover,
@@ -438,11 +439,13 @@ export class IndexedDbAdapter implements StorageAdapter {
 
     const page: PageDocument = {
       id,
+      pageType: input.pageType ?? (input.database ? 'database' : 'page'),
       title,
       icon,
       cover,
       prefs,
       content,
+      ...(input.database ? { database: input.database } : {}),
       plainTextIndex: extractPlainTextIndex(title, content, nextNodes),
       createdAt: now,
       updatedAt: now,
@@ -473,6 +476,7 @@ export class IndexedDbAdapter implements StorageAdapter {
       patch.icon === undefined &&
       patch.cover === undefined &&
       patch.content === undefined &&
+      patch.database === undefined &&
       patch.isFavorite === undefined &&
       patch.prefs === undefined &&
       patch.comments === undefined &&
@@ -520,6 +524,7 @@ export class IndexedDbAdapter implements StorageAdapter {
       cover: nextCover,
       prefs: nextPrefs,
       content: nextContent,
+      database: patch.database !== undefined ? patch.database : existing.database,
       comments: patch.comments !== undefined ? patch.comments : existing.comments,
       history: patch.history !== undefined ? patch.history : existing.history,
       plainTextIndex: isTouchOnly

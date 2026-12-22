@@ -25,6 +25,7 @@ export const ImportModal: React.FC<{
 }> = ({ open, treeNodes, onImportComplete, onOpenPage, onClose }) => {
   const [dragging, setDragging] = useState(false);
   const [parentId, setParentId] = useState<string>('');
+  const [csvMode, setCsvMode] = useState<'database' | 'table'>('database');
   const [progress, setProgress] = useState<ImportProgress | null>(null);
   const [summary, setSummary] = useState<ImportSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -67,7 +68,8 @@ export const ImportModal: React.FC<{
       const result = await importFileToNoteForge(
         file,
         parentId || null,
-        (p) => setProgress(p)
+        (p) => setProgress(p),
+        { csvMode }
       );
       setSummary(result);
       await onImportComplete(result);
@@ -111,24 +113,43 @@ export const ImportModal: React.FC<{
         </div>
 
         <div className="p-5 space-y-4 bg-canvas text-xs">
-          {/* Destination parent selector */}
-          <div className="space-y-1.5">
-            <label className="block text-[11px] font-medium text-textSecondary">
-              Import location
-            </label>
-            <select
-              value={parentId}
-              disabled={busy}
-              onChange={(e) => setParentId(e.target.value)}
-              className="w-full px-3 py-1.5 rounded-md bg-elevated border border-borderSubtle text-xs text-textPrimary focus:outline-none focus:border-accent"
-            >
-              <option value="">Private (top level)</option>
-              {activePages.map((p) => (
-                <option key={p.id} value={p.id}>
-                  Inside: {p.title?.trim() || 'Untitled'}
-                </option>
-              ))}
-            </select>
+          {/* Destination parent & CSV mode selector */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="space-y-1">
+              <label className="block text-[11px] font-medium text-textSecondary">
+                Import location
+              </label>
+              <select
+                value={parentId}
+                disabled={busy}
+                onChange={(e) => setParentId(e.target.value)}
+                className="w-full px-2.5 py-1.5 rounded-md bg-elevated border border-borderSubtle text-xs text-textPrimary focus:outline-none focus:border-accent"
+              >
+                <option value="">Private (top level)</option>
+                {activePages.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    Inside: {p.title?.trim() || 'Untitled'}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1">
+              <label className="block text-[11px] font-medium text-textSecondary">
+                CSV import format
+              </label>
+              <select
+                value={csvMode}
+                disabled={busy}
+                onChange={(e) =>
+                  setCsvMode(e.target.value as 'database' | 'table')
+                }
+                className="w-full px-2.5 py-1.5 rounded-md bg-elevated border border-borderSubtle text-xs text-textPrimary focus:outline-none focus:border-accent"
+              >
+                <option value="database">Structured Database (auto-infer)</option>
+                <option value="table">Static Table Page</option>
+              </select>
+            </div>
           </div>
 
           {/* Drag & Drop Zone */}

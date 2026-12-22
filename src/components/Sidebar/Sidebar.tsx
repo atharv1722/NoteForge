@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import {
   ChevronRight,
   Copy,
+  Database,
   ExternalLink,
   FolderInput,
   Home,
@@ -33,6 +34,7 @@ export const Sidebar: React.FC<{
   onSelectHome: (options?: { newTab?: boolean }) => void;
   onSelectPage: (pageId: string, options?: { newTab?: boolean }) => void;
   onCreatePage: (parentId: string | null) => void;
+  onCreateDatabase: (parentId: string | null) => void;
   onRenamePage: (pageId: string, newTitle: string) => void;
   onToggleFavorite: (pageId: string, nextFavorite: boolean) => void;
   onDuplicatePage: (pageId: string) => void;
@@ -58,6 +60,7 @@ export const Sidebar: React.FC<{
   onSelectHome,
   onSelectPage,
   onCreatePage,
+  onCreateDatabase,
   onRenamePage,
   onToggleFavorite,
   onDuplicatePage,
@@ -448,7 +451,7 @@ export const Sidebar: React.FC<{
           )}
 
           <PageIconView
-            icon={node.icon}
+            icon={node.icon || (node.pageType === 'database' ? 'eng:database:gray' : '')}
             size="sm"
             className={isActive ? 'text-textPrimary' : 'text-textMuted'}
           />
@@ -670,15 +673,26 @@ export const Sidebar: React.FC<{
             <span className="text-[11px] font-medium text-textMuted">
               Private
             </span>
-            <button
-              type="button"
-              onClick={() => onCreatePage(null)}
-              title="Add a page"
-              aria-label="Create new top-level page"
-              className="p-0.5 rounded text-textMuted hover:text-textPrimary hover:bg-hover transition"
-            >
-              <Plus className="w-3.5 h-3.5" />
-            </button>
+            <div className="flex items-center gap-0.5">
+              <button
+                type="button"
+                onClick={() => onCreateDatabase(null)}
+                title="Add a database"
+                aria-label="Create new database"
+                className="p-0.5 rounded text-textMuted hover:text-textPrimary hover:bg-hover transition"
+              >
+                <Database className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onCreatePage(null)}
+                title="Add a page"
+                aria-label="Create new top-level page"
+                className="p-0.5 rounded text-textMuted hover:text-textPrimary hover:bg-hover transition"
+              >
+                <Plus className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
 
           {rootNodes.map((node) => renderTreeItem(node, 0, 'tree'))}

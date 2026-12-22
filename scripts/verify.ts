@@ -12,6 +12,7 @@ import {
   parseFrontmatter,
   stripNotionUuid,
 } from '../src/importers/markdownToProseMirror';
+import { csvToDatabaseData } from '../src/importers/csvToDatabase';
 
 interface CheckResult {
   name: string;
@@ -249,6 +250,23 @@ def fft(x):
     'CSV -> TipTap table conversion',
     csvTable?.type === 'table' && (csvTable.content?.length ?? 0) === 3,
     `rows=${csvTable?.content?.length ?? 0}`
+  );
+
+  // 3b. CSV -> Structured Database auto-inference
+  const dbFromCsv = csvToDatabaseData(
+    'Task,Priority,Score,Done\nWrite spec,High,95,true\nBuild UI,Low,80,false\nTest app,High,90,true\n'
+  );
+  const propTypes = dbFromCsv.properties.map((p) => p.type);
+  const csvDbOk =
+    propTypes[0] === 'title' &&
+    propTypes[1] === 'select' &&
+    propTypes[2] === 'number' &&
+    propTypes[3] === 'checkbox' &&
+    dbFromCsv.rows.length === 3;
+  record(
+    'CSV -> Database auto-infer types (title/select/number/checkbox)',
+    csvDbOk,
+    `types=${propTypes.join(',')}, rows=${dbFromCsv.rows.length}`
   );
 
   // 4. Markdown Export Integrity Round-trip
@@ -584,6 +602,83 @@ async function runBrowserE2E(
       'E2E Part 4: version history snapshot & restore',
       hasSnapshot,
       hasSnapshot ? 'snapshot captured & restored cleanly' : 'no snapshot found'
+    );
+
+    // 8. Part 5A E2E: Local Database (create, rows, filter, sort, Table/Board/List/Gallery, Side Peek)
+    await page.getByLabel('Create new database').click();
+    await page.waitForTimeout(350);
+
+    // Edit row 1 title and add row 2
+    const firstRowInput = page.locator('tbody tr').first().locator('input[type="text"]').first();
+    await firstRowInput.fill('Task Alpha');
+    await page.getByRole('button', { name: 'New', exact: true }).first().click();
+    await page.waitForTimeout(150);
+    const secondRowInput = page.locator('tbody tr').nth(1).locator('input[type="text"]').first();
+    await secondRowInput.fill('Task Beta');
+    await page.waitForTimeout(200);
+
+    // Filter test: Name contains Alpha -> 1 row
+    await page.getByRole('button', { name: /^Filter/i }).click();
+    await page.getByRole('button', { name: 'Add filter rule' }).click();
+    await page.getByPlaceholder('Value...').fill('Alpha');
+    await page.waitForTimeout(150);
+    const filteredCount = await page.locator('tbody tr').count();
+    await page.getByRole('button', { name: 'Clear all' }).click();
+    await page.getByRole('button', { name: /^Filter/i }).click();
+
+    // Sort test: Name Descending -> Task Beta first
+    await page.getByRole('button', { name: /^Sort/i }).click();
+    await page.getByRole('button', { name: 'Add sort' }).click();
+    await page.getByLabel('Sort direction').selectOption('desc');
+    await page.waitForTimeout(150);
+    const firstSortedVal = await page.locator('tbody tr').first().locator('input[type="text"]').first().inputValue();
+    await page.getByRole('button', { name: 'Clear sorts' }).click();
+    await page.getByRole('button', { name: /^Sort/i }).click();
+
+    record(
+      'E2E Part 5A: database filter & sort',
+      filteredCount === 1 && firstSortedVal === 'Task Beta',
+      `filteredCount=${filteredCount}, firstSorted="${firstSortedVal}"`
+    );
+
+    // Switch to Board view & move Task Alpha to Done via Side Peek + verify List & Gallery views
+    await page.getByText('Board', { exact: true }).first().click();
+    await page.waitForTimeout(200);
+    const boardCols = await page.locator('[data-board-column]').count();
+
+    // Open Task Alpha in Side Peek, change Status to Done, edit TipTap body
+    await page.getByText('Task Alpha', { exact: true }).first().click();
+    await page.waitForTimeout(250);
+    const sidePeekVisible = await page.getByRole('button', { name: 'Open as full page' }).isVisible().catch(() => false);
+    await page.locator('aside select[aria-label="Status"]').selectOption('Done');
+    const sideEditor = page.locator('aside .ProseMirror').first();
+    await sideEditor.click();
+    await page.keyboard.type('Side peek body content');
+    await page.waitForTimeout(200);
+    await page.locator('button[title="Close side peek (Esc)"]').click();
+    await page.waitForTimeout(200);
+
+    const movedToDone = await page
+      .locator('[data-board-column="Done"]')
+      .getByText('Task Alpha')
+      .isVisible()
+      .catch(() => false);
+
+    // Add List & Gallery views and verify they render rows
+    await page.getByRole('button', { name: 'Add view' }).click();
+    await page.getByRole('button', { name: 'List', exact: true }).click();
+    await page.waitForTimeout(150);
+    const listHasRow = await page.getByText('Task Beta').isVisible().catch(() => false);
+
+    await page.getByRole('button', { name: 'Add view' }).click();
+    await page.getByRole('button', { name: 'Gallery', exact: true }).click();
+    await page.waitForTimeout(150);
+    const galleryHasRow = await page.getByText('Task Alpha').isVisible().catch(() => false);
+
+    record(
+      'E2E Part 5A: Table/Board/List/Gallery views & Side Peek',
+      boardCols >= 3 && sidePeekVisible && movedToDone && listHasRow && galleryHasRow,
+      `boardCols=${boardCols}, sidePeek=${sidePeekVisible}, movedToDone=${movedToDone}, list=${listHasRow}, gallery=${galleryHasRow}`
     );
 
     // Zero runtime errors

@@ -216,6 +216,7 @@ export async function createPage(input) {
         const newNode = {
             id,
             parentId,
+            pageType: input.pageType ?? (input.database ? 'database' : 'page'),
             title,
             icon,
             cover,
@@ -231,11 +232,13 @@ export async function createPage(input) {
         const nextNodes = [...tree.nodes, newNode];
         const page = {
             id,
+            pageType: input.pageType ?? (input.database ? 'database' : 'page'),
             title,
             icon,
             cover,
             prefs,
             content,
+            ...(input.database ? { database: input.database } : {}),
             plainTextIndex: extractPlainTextIndex(title, content, nextNodes),
             createdAt: now,
             updatedAt: now,
@@ -261,6 +264,7 @@ export async function updatePage(pageId, patch) {
             patch.icon === undefined &&
             patch.cover === undefined &&
             patch.content === undefined &&
+            patch.database === undefined &&
             patch.isFavorite === undefined &&
             patch.prefs === undefined &&
             patch.comments === undefined &&
@@ -298,6 +302,7 @@ export async function updatePage(pageId, patch) {
             cover: nextCover,
             prefs: nextPrefs,
             content: nextContent,
+            database: patch.database !== undefined ? patch.database : existing.database,
             comments: patch.comments !== undefined ? patch.comments : existing.comments,
             history: patch.history !== undefined ? patch.history : existing.history,
             plainTextIndex: isTouchOnly

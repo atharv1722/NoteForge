@@ -6,6 +6,7 @@ import {
   ChevronRightSquare,
   Code2,
   Columns,
+  Database,
   FileUp,
   FolderKanban,
   FunctionSquare,
@@ -44,7 +45,11 @@ export interface SlashCommandItem {
   keywords: string[];
   shortcut?: string;
   icon: React.FC<{ className?: string }>;
-  execute: (editor: Editor, triggerPageLink?: () => void) => void;
+  execute: (
+    editor: Editor,
+    triggerPageLink?: () => void,
+    triggerCreateDatabase?: () => void
+  ) => void;
 }
 
 const CATEGORY_ORDER: SlashCategory[] = [
@@ -273,6 +278,18 @@ export const SLASH_COMMANDS: SlashCommandItem[] = [
   },
 
   // ================= LAYOUT & ORGANIZATION =================
+  {
+    id: 'database',
+    title: 'Database (Full Page)',
+    description: 'Create a structured database with Table, Board, List & Gallery views',
+    category: 'Layout & Organization',
+    keywords: ['database', 'db', 'kanban', 'board', 'gallery', 'tracker'],
+    shortcut: '/database',
+    icon: Database,
+    execute: (_editor, _triggerPageLink, triggerCreateDatabase) => {
+      triggerCreateDatabase?.();
+    },
+  },
   {
     id: '2col',
     title: '2 Columns',

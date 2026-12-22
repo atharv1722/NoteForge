@@ -9,6 +9,7 @@ import {
   markdownToPageDoc,
   stripNotionUuid,
 } from './markdownToProseMirror';
+import { csvToDatabaseData } from './csvToDatabase';
 
 export interface ImportProgress {
   stage: 'reading' | 'assets' | 'pages' | 'links' | 'done';
@@ -241,14 +242,36 @@ export async function importSingleMarkdownFile(
 export async function importSingleCsvFile(
   file: File,
   parentId: string | null = null,
-  onProgress?: (p: ImportProgress) => void
+  onProgress?: (p: ImportProgress) => void,
+  csvMode: 'database' | 'table' = 'database'
 ): Promise<ImportSummary> {
   const started = performance.now();
   onProgress?.({ stage: 'reading', message: `Reading ${file.name}...`, current: 0, total: 1 });
   const text = await file.text();
   const title = stripNotionUuid(file.name);
-  const doc = csvToProseMirrorDoc(text);
 
+  if (csvMode === 'database') {
+    const database = csvToDatabaseData(text);
+    onProgress?.({ stage: 'pages', message: `Creating database "${title}"...`, current: 1, total: 1 });
+    const { page } = await storage.createPage({
+      parentId,
+      pageType: 'database',
+      title,
+      icon: 'eng:database:blue',
+      database,
+    });
+    onProgress?.({ stage: 'done', message: 'Import complete', current: 1, total: 1 });
+    return {
+      pagesImported: 1,
+      assetsUploaded: 0,
+      linksRewritten: 0,
+      rootPageIds: [page.id],
+      warnings: [],
+      elapsedMs: Math.round(performance.now() - started),
+    };
+  }
+
+  const doc = csvToProseMirrorDoc(text);
   onProgress?.({ stage: 'pages', message: `Creating table "${title}"...`, current: 1, total: 1 });
   const { page } = await storage.createPage({
     parentId,
@@ -500,14 +523,15 @@ export async function importNotionZipFile(
 export async function importFileToNoteForge(
   file: File,
   parentId: string | null = null,
-  onProgress?: (p: ImportProgress) => void
+  onProgress?: (p: ImportProgress) => void,
+  options?: { csvMode?: 'database' | 'table' }
 ): Promise<ImportSummary> {
   const lower = file.name.toLowerCase();
   if (lower.endsWith('.zip')) {
     return importNotionZipFile(file, parentId, onProgress);
   }
   if (lower.endsWith('.csv')) {
-    return importSingleCsvFile(file, parentId, onProgress);
+    return importSingleCsvFile(file, parentId, onProgress, options?.csvMode ?? 'database');
   }
   if (lower.endsWith('.md') || lower.endsWith('.markdown') || lower.endsWith('.txt')) {
     return importSingleMarkdownFile(file, parentId, onProgress);

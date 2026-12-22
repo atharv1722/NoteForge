@@ -48,3 +48,14 @@
 - [x] **Milestone 3 — Page Comments Drawer (`src/components/Drawers/CommentsDrawer.tsx`)** — Added TopBar `Comments` toggle with open-count badge and right-side drawer supporting add, reply, edit, resolve/reopen, delete, Open/Resolved filter, persisted per page via `PageDocument.comments`.
 - [x] **Milestone 4 — Local Version History (`src/components/Drawers/HistoryDrawer.tsx`)** — Added throttled automatic snapshot capture (max 20 per page) in `App.tsx`, `Page history` item in `PageSettingsMenu.tsx`, right-side drawer with timestamps, word delta, preview, and reversible 1-click restore.
 - [x] **Verification — Extend `scripts/verify.ts`, Typecheck, Build, Verify & Clean Commit** — Extended `scripts/verify.ts` with Part 4 E2E checks (templates, backlinks, comments, history); `npx tsc --noEmit`, `npm run build`, and `npm run verify` (20/20 passed, 0 failed, 0 console/page errors) all clean.
+
+---
+
+# NoteForge Overhaul — Part 5A Progress (Core Local Databases)
+
+## Milestones (Part 5A)
+- [x] **Milestone 1 — Database Schema & Dual-Mode Persistence** — Defined database property/row/view/filter/sort types in `shared/types.ts`, wired `pageType` & `database` persistence in `src/storage/types.ts`, `server/storage.ts`, `src/storage/indexedDbAdapter.ts`, added helpers in `src/database/databaseHelpers.ts`, and enabled creation from `Sidebar.tsx`, `/database` in `SlashMenu.tsx`/`NoteEditor.tsx`, and `App.tsx`.
+- [x] **Milestone 2 — Core Views (`Table`, `Board`, `List`, `Gallery`)** — Built `DatabaseWorkspaceView.tsx` (view switcher with `+ Add view`/rename/delete, resizable Table columns & property management, Board Kanban with drag-and-drop between columns, List, Gallery) and `DatabaseCellEditor.tsx` for all 9 core property types.
+- [x] **Milestone 3 — Filter, Sort, Group Toolbar & Side Peek Modal** — Built `DatabaseToolbar.tsx` (AND/OR Filter builder, multi-property Sort stack, Group by selector, Properties visibility toggle) and `RowSidePeekDrawer.tsx` (right-side drawer editing all row properties + full TipTap `<NoteEditor>` body + `Open as full page`).
+- [x] **Milestone 4 — CSV-to-Database Import** — Added `src/importers/csvToDatabase.ts` (auto-infers `title`, `number`, `checkbox`, `select`, `date`, `url`, `text` columns) and wired CSV import mode selection (`Structured Database` vs `Static Table Page`) in `notionZipImporter.ts` and `ImportModal.tsx`.
+- [x] **Verification — Extend `scripts/verify.ts`, Typecheck, Build, Verify & Clean Commit** — Added CSV-to-Database unit test and Part 5A E2E checks (filter, sort, Table/Board/List/Gallery views, Board move, Side Peek) to `scripts/verify.ts`; `npx tsc --noEmit`, `npm run build`, and `npm run verify` (23/23 passed, 0 failed, 0 console/page errors) all clean.

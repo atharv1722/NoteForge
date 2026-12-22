@@ -33,6 +33,7 @@ export const NoteEditor: React.FC<{
   readOnly?: boolean;
   isPrintMode?: boolean;
   onContentChange?: (doc: ProseMirrorNode) => void;
+  onCreateDatabase?: () => void;
   editorRefOut?: React.MutableRefObject<{ focusStart: () => void } | null>;
 }> = ({
   pageId,
@@ -41,6 +42,7 @@ export const NoteEditor: React.FC<{
   readOnly = false,
   isPrintMode = false,
   onContentChange,
+  onCreateDatabase,
   editorRefOut,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -257,16 +259,20 @@ export const NoteEditor: React.FC<{
     const lastCoords = slashState?.coords ?? { top: 200, left: 300 };
     setSlashState(null);
 
-    item.execute(editor, () => {
-      const pos = editor.state.selection.from;
-      setPageLinkState({
-        open: true,
-        query: '',
-        rangeFrom: pos,
-        rangeTo: pos,
-        coords: lastCoords,
-      });
-    });
+    item.execute(
+      editor,
+      () => {
+        const pos = editor.state.selection.from;
+        setPageLinkState({
+          open: true,
+          query: '',
+          rangeFrom: pos,
+          rangeTo: pos,
+          coords: lastCoords,
+        });
+      },
+      onCreateDatabase
+    );
   };
 
   const handleSelectPageLink = (targetPage: TreeNodeMeta) => {

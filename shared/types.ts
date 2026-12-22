@@ -52,9 +52,92 @@ export interface ProseMirrorNode {
   text?: string;
 }
 
+export type DatabasePropertyType =
+  | 'title'
+  | 'text'
+  | 'number'
+  | 'select'
+  | 'multi_select'
+  | 'date'
+  | 'checkbox'
+  | 'url'
+  | 'status';
+
+export interface DatabaseSelectOption {
+  id: string;
+  label: string;
+  color: NotionColorId;
+}
+
+export interface DatabasePropertySchema {
+  id: string;
+  name: string;
+  type: DatabasePropertyType;
+  width?: number;
+  options?: DatabaseSelectOption[];
+}
+
+export type DatabaseCellValue = string | number | boolean | string[] | null;
+
+export interface DatabaseRow {
+  id: string;
+  pageId?: string | null;
+  values: Record<string, DatabaseCellValue>;
+  bodyContent?: ProseMirrorNode;
+  coverColor?: NotionColorId;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type DatabaseFilterOperator =
+  | 'contains'
+  | 'not_contains'
+  | 'equals'
+  | 'not_equals'
+  | 'is_empty'
+  | 'is_not_empty'
+  | 'gt'
+  | 'lt'
+  | 'is_checked'
+  | 'is_unchecked';
+
+export interface DatabaseFilterRule {
+  id: string;
+  propertyId: string;
+  operator: DatabaseFilterOperator;
+  value: string;
+}
+
+export interface DatabaseSortRule {
+  id: string;
+  propertyId: string;
+  direction: 'asc' | 'desc';
+}
+
+export type DatabaseViewType = 'table' | 'board' | 'list' | 'gallery';
+
+export interface DatabaseViewConfig {
+  id: string;
+  name: string;
+  type: DatabaseViewType;
+  filterCombinator: 'and' | 'or';
+  filters: DatabaseFilterRule[];
+  sorts: DatabaseSortRule[];
+  groupByPropertyId?: string | null;
+  visiblePropertyIds: string[];
+}
+
+export interface DatabaseData {
+  properties: DatabasePropertySchema[];
+  rows: DatabaseRow[];
+  views: DatabaseViewConfig[];
+  activeViewId: string;
+}
+
 export interface TreeNodeMeta {
   id: string;
   parentId: string | null;
+  pageType?: 'page' | 'database';
   title: string;
   icon: string;
   cover: PageCover;
@@ -121,11 +204,13 @@ export interface PageHistorySnapshot {
 
 export interface PageDocument {
   id: string;
+  pageType?: 'page' | 'database';
   title: string;
   icon: string;
   cover: PageCover;
   prefs?: PagePreferences;
   content: ProseMirrorNode;
+  database?: DatabaseData;
   plainTextIndex: PlainTextIndex;
   comments?: PageComment[];
   history?: PageHistorySnapshot[];

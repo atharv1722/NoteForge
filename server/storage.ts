@@ -4,6 +4,7 @@ import path from 'node:path';
 import {
   DEFAULT_PAGE_PREFERENCES,
   type AssetUploadResponse,
+  type DatabaseData,
   type ExportedAssetRecord,
   type PageComment,
   type PageCover,
@@ -260,12 +261,14 @@ export async function getPage(pageId: string): Promise<PageDocument | null> {
 
 export async function createPage(input: {
   parentId?: string | null;
+  pageType?: 'page' | 'database';
   title?: string;
   icon?: string;
   cover?: PageCover;
   prefs?: Partial<PagePreferences>;
   isFavorite?: boolean;
   content?: ProseMirrorNode;
+  database?: DatabaseData;
 }): Promise<{ page: PageDocument; tree: WorkspaceTree }> {
   const id = generatePageId();
   const now = new Date().toISOString();
@@ -293,6 +296,7 @@ export async function createPage(input: {
     const newNode: TreeNodeMeta = {
       id,
       parentId,
+      pageType: input.pageType ?? (input.database ? 'database' : 'page'),
       title,
       icon,
       cover,
@@ -309,11 +313,13 @@ export async function createPage(input: {
     const nextNodes = [...tree.nodes, newNode];
     const page: PageDocument = {
       id,
+      pageType: input.pageType ?? (input.database ? 'database' : 'page'),
       title,
       icon,
       cover,
       prefs,
       content,
+      ...(input.database ? { database: input.database } : {}),
       plainTextIndex: extractPlainTextIndex(title, content, nextNodes),
       createdAt: now,
       updatedAt: now,
@@ -336,6 +342,7 @@ export async function updatePage(
     icon?: string;
     cover?: PageCover;
     content?: ProseMirrorNode;
+    database?: DatabaseData;
     isFavorite?: boolean;
     lastOpenedAt?: string;
     prefs?: Partial<PagePreferences>;
@@ -357,6 +364,7 @@ export async function updatePage(
       patch.icon === undefined &&
       patch.cover === undefined &&
       patch.content === undefined &&
+      patch.database === undefined &&
       patch.isFavorite === undefined &&
       patch.prefs === undefined &&
       patch.comments === undefined &&
@@ -403,6 +411,7 @@ export async function updatePage(
       cover: nextCover,
       prefs: nextPrefs,
       content: nextContent,
+      database: patch.database !== undefined ? patch.database : existing.database,
       comments: patch.comments !== undefined ? patch.comments : existing.comments,
       history: patch.history !== undefined ? patch.history : existing.history,
       plainTextIndex: isTouchOnly

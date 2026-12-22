@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_PAGE_PREFERENCES,
+  type DatabaseData,
+  type DatabasePropertySchema,
+  type DatabaseRow,
   type OpenTabState,
   type PageComment,
   type PageCover,
@@ -38,6 +41,11 @@ import { TemplatesModal } from './components/Modals/TemplatesModal';
 import { BacklinksPanel } from './components/Page/BacklinksPanel';
 import { CommentsDrawer } from './components/Drawers/CommentsDrawer';
 import { HistoryDrawer } from './components/Drawers/HistoryDrawer';
+import { DatabaseWorkspaceView } from './components/Database/DatabaseWorkspaceView';
+import {
+  createDefaultDatabaseData,
+  getRowTitle,
+} from './database/databaseHelpers';
 import { ImageLightboxModal } from './components/Modals/ImageLightboxModal';
 import { FilePlus2, Loader2 } from 'lucide-react';
 
@@ -1073,6 +1081,71 @@ export const WorkspaceApp: React.FC = () => {
     }
   };
 
+  const handleCreateDatabase = async (parentId: string | null = null) => {
+    await flushPendingSave();
+    try {
+      const database = createDefaultDatabaseData();
+      const { page, tree } = await storage.createPage({
+        parentId,
+        pageType: 'database',
+        title: 'Untitled Database',
+        icon: 'eng:database:blue',
+        cover: { type: 'none', value: '', focalY: 50 },
+        prefs: { fullWidth: true },
+        database,
+      });
+      preloadedPageRef.current = page;
+      setTreeNodes(tree.nodes);
+      setActivePage(page);
+      navigateInActiveTab(page.id);
+      showToast('Created new database');
+    } catch (err) {
+      console.error('Create database failed:', err);
+    }
+  };
+
+  const handleUpdateDatabase = async (nextDb: DatabaseData) => {
+    if (!activePage) return;
+    setActivePage((prev) =>
+      prev && prev.id === activePage.id ? { ...prev, database: nextDb } : prev
+    );
+    try {
+      await storage.updatePage(activePage.id, { database: nextDb });
+    } catch (err) {
+      console.error('Failed to save database:', err);
+    }
+  };
+
+  const handleOpenRowAsFullPage = async (
+    row: DatabaseRow,
+    properties: DatabasePropertySchema[]
+  ) => {
+    if (!activePage) return;
+    if (row.pageId && treeNodes.some((n) => n.id === row.pageId && !n.isTrashed)) {
+      navigateInActiveTab(row.pageId);
+      return;
+    }
+    const rowTitle = getRowTitle(row, properties);
+    const { page, tree } = await storage.createPage({
+      parentId: activePage.id,
+      title: rowTitle,
+      content: row.bodyContent ?? { type: 'doc', content: [{ type: 'paragraph' }] },
+    });
+    if (activePage.database) {
+      const nextDb: DatabaseData = {
+        ...activePage.database,
+        rows: activePage.database.rows.map((r) =>
+          r.id === row.id ? { ...r, pageId: page.id } : r
+        ),
+      };
+      await handleUpdateDatabase(nextDb);
+    }
+    preloadedPageRef.current = page;
+    setTreeNodes(tree.nodes);
+    setActivePage(page);
+    navigateInActiveTab(page.id);
+  };
+
   const activeTreeMeta = useMemo(
     () =>
       activePage
@@ -1152,6 +1225,9 @@ export const WorkspaceApp: React.FC = () => {
             }}
             onCreatePage={(parentId) => {
               void handleCreatePage(parentId);
+            }}
+            onCreateDatabase={(parentId) => {
+              void handleCreateDatabase(parentId);
             }}
             onRenamePage={(id, nextTitle) => {
               void handleRenameFromSidebar(id, nextTitle);
@@ -1346,26 +1422,43 @@ export const WorkspaceApp: React.FC = () => {
 
                 <div
                   className={
-                    activePrefs.fullWidth
-                      ? 'max-w-full px-10 sm:px-20'
+                    activePrefs.fullWidth || activePage.pageType === 'database'
+                      ? 'max-w-full px-8 sm:px-14'
                       : 'max-w-[720px] mx-auto px-6 sm:px-12'
                   }
                 >
-                  <NoteEditor
-                    key={`${activePage.id}:${editorRevision}`}
-                    pageId={activePage.id}
-                    initialContent={activePage.content}
-                    treeNodes={treeNodes}
-                    readOnly={activePrefs.locked}
-                    editorRefOut={editorFocusRef}
-                    onContentChange={(nextDoc) => {
-                      if (activePrefs.locked) return;
-                      setActivePage((prev) =>
-                        prev ? { ...prev, content: nextDoc } : prev
-                      );
-                      scheduleDebouncedSave(activePage.id, { content: nextDoc });
-                    }}
-                  />
+                  {activePage.pageType === 'database' && activePage.database ? (
+                    <DatabaseWorkspaceView
+                      database={activePage.database}
+                      treeNodes={treeNodes}
+                      readOnly={activePrefs.locked}
+                      onChangeDatabase={(nextDb) => {
+                        void handleUpdateDatabase(nextDb);
+                      }}
+                      onOpenRowAsFullPage={(row, props) => {
+                        void handleOpenRowAsFullPage(row, props);
+                      }}
+                    />
+                  ) : (
+                    <NoteEditor
+                      key={`${activePage.id}:${editorRevision}`}
+                      pageId={activePage.id}
+                      initialContent={activePage.content}
+                      treeNodes={treeNodes}
+                      readOnly={activePrefs.locked}
+                      editorRefOut={editorFocusRef}
+                      onCreateDatabase={() => {
+                        void handleCreateDatabase(activePage.id);
+                      }}
+                      onContentChange={(nextDoc) => {
+                        if (activePrefs.locked) return;
+                        setActivePage((prev) =>
+                          prev ? { ...prev, content: nextDoc } : prev
+                        );
+                        scheduleDebouncedSave(activePage.id, { content: nextDoc });
+                      }}
+                    />
+                  )}
                 </div>
 
                 <BacklinksPanel
