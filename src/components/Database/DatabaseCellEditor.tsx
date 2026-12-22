@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowUpRight, ExternalLink, Plus, X } from 'lucide-react';
+import { AlertTriangle, ArrowUpRight, ExternalLink, Plus, X } from 'lucide-react';
 import type {
   DatabaseCellValue,
   DatabaseData,
@@ -18,6 +18,10 @@ import {
   computeRollupValue,
   resolveTargetDatabase,
 } from '../../database/relationRollupEngine';
+import {
+  evaluateRowFormula,
+  type FormulaEvalResult,
+} from '../../database/formulaEngine';
 
 export interface DatabaseEvalContext {
   currentPageId?: string;
@@ -97,6 +101,51 @@ const RollupDisplay: React.FC<{
   );
 };
 
+const FormulaDisplay: React.FC<{
+  result: FormulaEvalResult;
+  compact?: boolean;
+}> = ({ result, compact = false }) => {
+  if (!result.ok) {
+    return (
+      <span
+        title={result.error}
+        style={{
+          backgroundColor: 'var(--notion-highlight-red)',
+          color: 'var(--notion-text-red)',
+        }}
+        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium max-w-full truncate"
+      >
+        <AlertTriangle className="w-3 h-3 shrink-0" />
+        <span className="truncate">{compact ? 'Error' : result.error}</span>
+      </span>
+    );
+  }
+
+  const val = result.value;
+  if (val === null || val === undefined || val === '') {
+    return <span className="text-xs text-textMuted">—</span>;
+  }
+  if (typeof val === 'boolean') {
+    return (
+      <input
+        type="checkbox"
+        readOnly
+        checked={val}
+        className="w-3.5 h-3.5 accent-[#2383E2] pointer-events-none"
+      />
+    );
+  }
+  if (typeof val === 'number') {
+    return <span className="font-mono text-xs text-textPrimary">{String(val)}</span>;
+  }
+  if (Array.isArray(val)) {
+    return (
+      <span className="text-xs text-textPrimary truncate">{val.join(', ')}</span>
+    );
+  }
+  return <span className="text-xs text-textPrimary truncate">{val}</span>;
+};
+
 export const DatabaseCellReadView: React.FC<{
   property: DatabasePropertySchema;
   value: DatabaseCellValue;
@@ -148,6 +197,20 @@ export const DatabaseCellReadView: React.FC<{
           })
         : value;
     return <RollupDisplay property={property} computed={computed} />;
+  }
+
+  if (property.type === 'formula') {
+    const res: FormulaEvalResult =
+      row && evalContext
+        ? evaluateRowFormula({
+            row,
+            formulaProp: property,
+            currentPageId: evalContext.currentPageId,
+            currentDb: evalContext.currentDb,
+            registry: evalContext.registry,
+          })
+        : { ok: true, value };
+    return <FormulaDisplay result={res} compact />;
   }
 
   if (property.type === 'checkbox') {
@@ -241,6 +304,20 @@ export const DatabaseCellEditor: React.FC<{
           })
         : value;
     return <RollupDisplay property={property} computed={computed} />;
+  }
+
+  if (property.type === 'formula') {
+    const res: FormulaEvalResult =
+      row && evalContext
+        ? evaluateRowFormula({
+            row,
+            formulaProp: property,
+            currentPageId: evalContext.currentPageId,
+            currentDb: evalContext.currentDb,
+            registry: evalContext.registry,
+          })
+        : { ok: true, value };
+    return <FormulaDisplay result={res} compact={compact} />;
   }
 
   if (property.type === 'relation') {
@@ -593,6 +670,8 @@ export function createPropertyWithDefaults(
       targetPropertyId: defaults?.targetPropertyId ?? '',
       aggregation: 'count',
     };
+  } else if (type === 'formula') {
+    base.formulaExpression = '';
   }
   return base;
 }

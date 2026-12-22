@@ -66,7 +66,7 @@
 
 ## Milestones (Part 5B)
 - [x] **Milestone 1 — Two-Way Relations & Rollups** — Added `relation` & `rollup` schema types in `shared/types.ts`, built reactive `databaseStore.ts` and `relationRollupEngine.ts` (two-way reciprocal column creation/sync + live `count`/`sum`/`avg`/`min`/`max`/`percent_checked`/`unique_values` rollups), and wired UI in `DatabaseCellEditor.tsx`, `DatabaseWorkspaceView.tsx`, `RowSidePeekDrawer.tsx`, `databaseHelpers.ts`, and `App.tsx`.
-- [ ] **Milestone 2 — Safe Formula Engine (No `eval()`)**
+- [x] **Milestone 2 — Safe Formula Engine (No `eval()`)** — Built safe tokenizer, recursive-descent AST parser, and tree-walking evaluator in `src/database/formulaEngine.ts` (`prop()`, arithmetic, comparisons, logical ops, `if()`, `concat`, `len`, `round`, `floor`, `ceil`, `abs`, `min`, `max`, `now`, `dateBetween`, `empty`, cycle protection, unsafe identifier rejection) and wired inline error badges & expression editor in `shared/types.ts`, `databaseHelpers.ts`, `DatabaseCellEditor.tsx`, and `DatabaseWorkspaceView.tsx`.
 - [ ] **Milestone 3 — Extra Views (`Calendar`, `Timeline`, `Chart`)**
 - [ ] **Milestone 4 — Linked Database Views & Form View**
 - [ ] **Verification — Extend `scripts/verify.ts`, Typecheck, Build, Verify & Clean Commit**

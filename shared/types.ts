@@ -63,7 +63,8 @@ export type DatabasePropertyType =
   | 'url'
   | 'status'
   | 'relation'
-  | 'rollup';
+  | 'rollup'
+  | 'formula';
 
 export type RollupAggregation =
   | 'count'
@@ -101,6 +102,7 @@ export interface DatabasePropertySchema {
   options?: DatabaseSelectOption[];
   relationConfig?: DatabaseRelationConfig;
   rollupConfig?: DatabaseRollupConfig;
+  formulaExpression?: string;
 }
 
 export type DatabaseCellValue = string | number | boolean | string[] | null;

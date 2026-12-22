@@ -47,6 +47,10 @@ import {
   ROLLUP_AGGREGATION_LABELS,
 } from '../../database/relationRollupEngine';
 import {
+  evaluateRowFormula,
+  formulaResultToCellValue,
+} from '../../database/formulaEngine';
+import {
   createPropertyWithDefaults,
   DatabaseCellEditor,
   DatabaseCellReadView,
@@ -140,6 +144,17 @@ export const DatabaseWorkspaceView: React.FC<{
 
   const resolveCellValue = useMemo(() => {
     return (row: DatabaseRow, prop: DatabasePropertySchema): DatabaseCellValue => {
+      if (prop.type === 'formula') {
+        return formulaResultToCellValue(
+          evaluateRowFormula({
+            row,
+            formulaProp: prop,
+            currentPageId: pageId,
+            currentDb: database,
+            registry,
+          })
+        );
+      }
       if (prop.type === 'rollup') {
         return computeRollupValue({
           row,
@@ -377,7 +392,11 @@ export const DatabaseWorkspaceView: React.FC<{
     setNewPropName('');
     setNewPropType('text');
     setAddPropOpen(false);
-    if (prop.type === 'relation' || prop.type === 'rollup') {
+    if (
+      prop.type === 'relation' ||
+      prop.type === 'rollup' ||
+      prop.type === 'formula'
+    ) {
       setEditingPropId(prop.id);
     }
   };
@@ -676,6 +695,36 @@ export const DatabaseWorkspaceView: React.FC<{
                                         </option>
                                       ))}
                                   </select>
+
+                                  {/* Formula Config */}
+                                  {prop.type === 'formula' && (
+                                    <div className="space-y-1.5 pt-1.5 border-t border-borderSubtle">
+                                      <label className="block text-[10px] font-medium text-textSecondary">
+                                        Formula expression
+                                      </label>
+                                      <textarea
+                                        aria-label="Formula expression"
+                                        rows={3}
+                                        spellCheck={false}
+                                        value={prop.formulaExpression ?? ''}
+                                        onChange={(e) =>
+                                          handleUpdateProperty(prop.id, {
+                                            formulaExpression: e.target.value,
+                                          })
+                                        }
+                                        placeholder='if(prop("Score") >= 90, "A", "B")'
+                                        className="w-full px-2 py-1.5 rounded bg-canvas border border-borderSubtle font-mono text-[11px] text-textPrimary focus:outline-none focus:border-accent resize-y"
+                                      />
+                                      <div className="text-[10px] text-textMuted leading-snug">
+                                        Supports <code className="font-mono">prop("Name")</code>,{' '}
+                                        <code className="font-mono">if(c, a, b)</code>,{' '}
+                                        <code className="font-mono">concat</code>,{' '}
+                                        <code className="font-mono">round</code>,{' '}
+                                        <code className="font-mono">dateBetween</code>,{' '}
+                                        <code className="font-mono">empty</code>
+                                      </div>
+                                    </div>
+                                  )}
 
                                   {/* Relation Config */}
                                   {prop.type === 'relation' && (

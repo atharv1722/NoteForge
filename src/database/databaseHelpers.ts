@@ -28,6 +28,7 @@ export const PROPERTY_TYPE_LABELS: Record<DatabasePropertyType, string> = {
   url: 'URL',
   relation: 'Relation',
   rollup: 'Rollup',
+  formula: 'Formula',
 };
 
 export const OPTION_COLORS: NotionColorId[] = [
@@ -156,7 +157,8 @@ export function createEmptyRow(
   for (const prop of properties) {
     if (prop.type === 'checkbox') values[prop.id] = false;
     else if (prop.type === 'multi_select' || prop.type === 'relation') values[prop.id] = [];
-    else if (prop.type === 'number' || prop.type === 'rollup') values[prop.id] = null;
+    else if (prop.type === 'number' || prop.type === 'rollup' || prop.type === 'formula')
+      values[prop.id] = null;
     else if (prop.type === 'status') values[prop.id] = prop.options?.[0]?.label ?? '';
     else values[prop.id] = '';
   }
@@ -208,6 +210,7 @@ export function getOperatorsForPropertyType(
       ];
     case 'number':
     case 'rollup':
+    case 'formula':
       return [
         { value: 'equals', label: '=' },
         { value: 'not_equals', label: '≠' },
@@ -259,7 +262,8 @@ export function evaluateFilterRule(
   const raw = resolveValue ? resolveValue(row, prop) : row.values[rule.propertyId];
   const isNumericLike =
     prop.type === 'number' ||
-    (prop.type === 'rollup' && typeof raw === 'number');
+    ((prop.type === 'rollup' || prop.type === 'formula') &&
+      typeof raw === 'number');
   const strVal = Array.isArray(raw)
     ? raw.join(', ')
     : raw === null || raw === undefined
