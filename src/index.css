@@ -182,7 +182,24 @@ pre,
   font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
 }
 
-/* Restrained Notion scrollbars */
+/* Restrained theme-aware scrollbars (no bright Windows fallback tracks) */
+html[data-theme='light'] {
+  color-scheme: light;
+}
+html.dark,
+html[data-theme='dark'],
+html[data-theme='oled'] {
+  color-scheme: dark;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(155, 155, 155, 0.24) transparent;
+}
+html[data-theme='light'] * {
+  scrollbar-color: rgba(55, 53, 48, 0.2) transparent;
+}
+
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -190,12 +207,21 @@ pre,
 ::-webkit-scrollbar-track {
   background: transparent;
 }
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
 ::-webkit-scrollbar-thumb {
-  background: rgba(155, 155, 155, 0.22);
+  background: rgba(155, 155, 155, 0.24);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(155, 155, 155, 0.38);
+  background: rgba(155, 155, 155, 0.4);
+}
+html[data-theme='light'] ::-webkit-scrollbar-thumb {
+  background: rgba(55, 53, 48, 0.2);
+}
+html[data-theme='light'] ::-webkit-scrollbar-thumb:hover {
+  background: rgba(55, 53, 48, 0.35);
 }
 
 /* =========================================================
@@ -260,27 +286,59 @@ pre,
   margin-top: 0.2rem;
 }
 
-/* Seamless scrollable KaTeX display math (prevents clipping on long chains) */
+/* Seamless multi-line wrapped KaTeX display math (Notion-style) */
 .noteforge-math-block {
   max-width: 100%;
 }
 
-.noteforge-math-block .noteforge-math-scroll {
+.noteforge-math-scroll {
   max-width: 100%;
-  overflow-x: auto;
-  overflow-y: hidden;
+  white-space: normal;
+  text-align: center;
+  padding: 0.25rem 0.125rem;
   scrollbar-width: thin;
-  padding: 0.25rem 0.125rem 0.4rem;
+  scrollbar-color: rgba(155, 155, 155, 0.24) transparent;
 }
 
-.noteforge-math-block .katex-display {
+.noteforge-math-scroll .katex-display {
   margin: 0 !important;
   text-align: center;
-  min-width: min-content;
+  white-space: normal;
+  max-width: 100%;
 }
 
-.noteforge-math-block .katex-display > .katex {
-  white-space: nowrap;
+.noteforge-math-scroll .katex-display > .katex {
+  white-space: normal;
+  text-align: center;
+  max-width: 100%;
+}
+
+.noteforge-math-scroll .katex-display > .katex > .katex-html {
+  white-space: normal;
+  text-align: center;
+  max-width: 100%;
+}
+
+.noteforge-math-scroll .katex-display > .katex > .katex-html > .base {
+  display: inline-block;
+  max-width: 100%;
+  margin-top: 0.15rem;
+  margin-bottom: 0.15rem;
+}
+
+.noteforge-math-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.noteforge-math-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.noteforge-math-scroll::-webkit-scrollbar-thumb {
+  background: rgba(155, 155, 155, 0.24);
+  border-radius: 9999px;
+}
+.noteforge-math-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(155, 155, 155, 0.4);
 }
 
 .noteforge-editor .ProseMirror p code,
