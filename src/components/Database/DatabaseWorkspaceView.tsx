@@ -5,6 +5,7 @@ import {
   BarChart3,
   Calendar as CalendarIcon,
   CalendarRange,
+  ClipboardList,
   Columns2,
   Kanban,
   LayoutGrid,
@@ -65,6 +66,7 @@ import { RowSidePeekDrawer } from './RowSidePeekDrawer';
 import { CalendarView } from './views/CalendarView';
 import { TimelineView } from './views/TimelineView';
 import { ChartView } from './views/ChartView';
+import { FormView } from './views/FormView';
 
 const VIEW_TYPE_META: Record<
   DatabaseViewType,
@@ -77,6 +79,7 @@ const VIEW_TYPE_META: Record<
   calendar: { label: 'Calendar', Icon: CalendarIcon },
   timeline: { label: 'Timeline', Icon: CalendarRange },
   chart: { label: 'Chart', Icon: BarChart3 },
+  form: { label: 'Form', Icon: ClipboardList },
 };
 
 export const DatabaseWorkspaceView: React.FC<{
@@ -86,6 +89,7 @@ export const DatabaseWorkspaceView: React.FC<{
   database: DatabaseData;
   treeNodes: TreeNodeMeta[];
   readOnly?: boolean;
+  compactEmbed?: boolean;
   onChangeDatabase: (next: DatabaseData) => void;
   onOpenRowAsFullPage: (row: DatabaseRow, properties: DatabasePropertySchema[]) => void;
 }> = ({
@@ -95,6 +99,7 @@ export const DatabaseWorkspaceView: React.FC<{
   database,
   treeNodes,
   readOnly = false,
+  compactEmbed = false,
   onChangeDatabase,
   onOpenRowAsFullPage,
 }) => {
@@ -525,7 +530,7 @@ export const DatabaseWorkspaceView: React.FC<{
   };
 
   return (
-    <div className="space-y-3 pb-16">
+    <div className={compactEmbed ? 'space-y-2.5 pb-2' : 'space-y-3 pb-16'}>
       {/* View Switcher Bar */}
       <div className="flex items-center justify-between gap-2 border-b border-borderSubtle pb-1.5 select-none">
         <div className="flex items-center gap-1 flex-wrap">
@@ -616,6 +621,7 @@ export const DatabaseWorkspaceView: React.FC<{
                       'calendar',
                       'timeline',
                       'chart',
+                      'form',
                     ] as DatabaseViewType[]
                   ).map((vt) => {
                       const IconComp = VIEW_TYPE_META[vt].Icon;
@@ -640,12 +646,14 @@ export const DatabaseWorkspaceView: React.FC<{
       </div>
 
       {/* Filter / Sort / Group / Properties Toolbar */}
-      <DatabaseToolbar
-        properties={database.properties}
-        view={activeView}
-        onUpdateView={updateActiveView}
-        onAddRow={() => handleAddRow()}
-      />
+      {activeView.type !== 'form' && (
+        <DatabaseToolbar
+          properties={database.properties}
+          view={activeView}
+          onUpdateView={updateActiveView}
+          onAddRow={() => handleAddRow()}
+        />
+      )}
 
       {/* ================= 1. TABLE VIEW ================= */}
       {activeView.type === 'table' && (
@@ -1402,6 +1410,55 @@ export const DatabaseWorkspaceView: React.FC<{
           view={activeView}
           resolveCellValue={resolveCellValue}
           onUpdateView={updateActiveView}
+        />
+      )}
+
+      {/* ================= 8. FORM VIEW ================= */}
+      {activeView.type === 'form' && (
+        <FormView
+          pageId={pageId}
+          pageTitle={pageTitle}
+          properties={database.properties}
+          view={activeView}
+          evalContext={evalContext}
+          readOnly={readOnly}
+          onUpdateView={updateActiveView}
+          onAddPropertyOption={handleAddPropertyOption}
+          onSubmitForm={(values) => {
+            const newRow = createEmptyRow(database.properties, values);
+            let nextSourceDb: DatabaseData = {
+              ...database,
+              rows: [...database.rows, newRow],
+            };
+            // Mirror any two-way relation values submitted via the form
+            for (const prop of database.properties) {
+              if (prop.type !== 'relation') continue;
+              const linked = values[prop.id];
+              if (!Array.isArray(linked) || linked.length === 0) continue;
+              const targetDb = resolveTargetDatabase(
+                prop.relationConfig?.targetPageId,
+                pageId,
+                nextSourceDb,
+                registry
+              );
+              const synced = applyRelationCellChange({
+                sourcePageId: pageId ?? '',
+                sourceDb: nextSourceDb,
+                rowId: newRow.id,
+                relationProp: prop,
+                nextLinkedRowIds: linked,
+                targetDb,
+              });
+              nextSourceDb = synced.updatedSourceDb;
+              if (synced.updatedTargetPageId && synced.updatedTargetDb) {
+                void databaseStore.persistDatabase(
+                  synced.updatedTargetPageId,
+                  synced.updatedTargetDb
+                );
+              }
+            }
+            onChangeDatabase(nextSourceDb);
+          }}
         />
       )}
 

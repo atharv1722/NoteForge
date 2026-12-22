@@ -149,7 +149,8 @@ export type DatabaseViewType =
   | 'gallery'
   | 'calendar'
   | 'timeline'
-  | 'chart';
+  | 'chart'
+  | 'form';
 
 export type TimelineZoomLevel = 'day' | 'week' | 'month';
 export type DatabaseChartType = 'bar' | 'line' | 'pie';
@@ -170,6 +171,8 @@ export interface DatabaseViewConfig {
   chartType?: DatabaseChartType;
   chartMetric?: DatabaseChartMetric;
   chartValuePropertyId?: string | null;
+  formTitle?: string;
+  formDescription?: string;
 }
 
 export interface DatabaseData {

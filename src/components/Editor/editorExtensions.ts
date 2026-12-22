@@ -23,6 +23,7 @@ import { TabPanel, TabsBlock } from './extensions/TabsBlock';
 import { TableOfContentsBlock } from './extensions/TableOfContentsBlock';
 import { SyncedBlock } from './extensions/SyncedBlock';
 import { EmbedBlock } from './extensions/EmbedBlock';
+import { LinkedDatabaseBlock } from './extensions/LinkedDatabaseBlock';
 import { SmartSelectAll } from './extensions/SmartSelectAll';
 import {
   CustomTable,
@@ -82,6 +83,7 @@ export function createNoteForgeExtensions(options?: {
     TableOfContentsBlock,
     SyncedBlock,
     EmbedBlock,
+    LinkedDatabaseBlock,
     BlockColor,
     SmartSelectAll,
     TypographyAndInputRules,

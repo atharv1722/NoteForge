@@ -291,6 +291,25 @@ export const SLASH_COMMANDS: SlashCommandItem[] = [
     },
   },
   {
+    id: 'linked-db',
+    title: 'Linked View of Database',
+    description: 'Embed a live view of an existing database with independent filters & sorts',
+    category: 'Layout & Organization',
+    keywords: ['linked-db', 'linked', 'embed database', 'view', 'db'],
+    shortcut: '/linked-db',
+    icon: Database,
+    execute: (editor) => {
+      editor
+        .chain()
+        .focus()
+        .insertContent({
+          type: 'linkedDatabase',
+          attrs: { sourcePageId: '' },
+        })
+        .run();
+    },
+  },
+  {
     id: '2col',
     title: '2 Columns',
     description: 'Create 2 resizable columns of blocks',
