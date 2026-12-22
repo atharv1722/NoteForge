@@ -64,6 +64,7 @@ export const NoteEditor: React.FC<{
   const [uploadingAssetBanner, setUploadingAssetBanner] = useState<string | null>(
     null
   );
+  const [draggingExternalFile, setDraggingExternalFile] = useState(false);
 
   const extensions = useMemo(
     () => createNoteForgeExtensions({ isPrintMode }),
@@ -375,7 +376,33 @@ export const NoteEditor: React.FC<{
   if (!editor) return null;
 
   return (
-    <div ref={containerRef} className="noteforge-editor relative">
+    <div
+      ref={containerRef}
+      className="noteforge-editor relative"
+      onDragOver={(e) => {
+        if (readOnly || isPrintMode) return;
+        if (e.dataTransfer?.types?.includes('Files')) {
+          e.preventDefault();
+          if (!draggingExternalFile) setDraggingExternalFile(true);
+        }
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget === e.target) {
+          setDraggingExternalFile(false);
+        }
+      }}
+      onDrop={() => {
+        if (draggingExternalFile) setDraggingExternalFile(false);
+      }}
+    >
+      {draggingExternalFile && !readOnly && !isPrintMode && (
+        <div className="no-print pointer-events-none fixed inset-x-0 bottom-6 flex justify-center z-50">
+          <div className="px-4 py-2 rounded-lg notion-popover border border-accent text-xs font-medium text-accent shadow-lg">
+            Drop file anywhere to attach offline
+          </div>
+        </div>
+      )}
+
       {uploadingAssetBanner && !isPrintMode && (
         <div className="no-print mb-3 px-3.5 py-2 rounded-xl bg-accent/15 border border-accent/30 text-xs text-accent font-medium animate-pulse">
           {uploadingAssetBanner}

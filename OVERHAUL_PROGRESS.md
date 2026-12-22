@@ -78,7 +78,7 @@
 ## Milestones (Part 6)
 - [x] **Milestone 1 — Global Full-Text Search & Filters (`QuickFindModal.tsx`)** — Added in-memory `src/search/searchIndex.ts` synced with `StorageAdapter` (titles, headings, body text, code, math, database rows), upgraded `QuickFindModal.tsx` with `Title only` & `In current page` filter chips, `Best`/`Edited`/`Created` sorting, match category badges, and highlighted `<mark>` snippets; wired `treeNodes`/`activePage` in `App.tsx`.
 - [x] **Milestone 2 — Inline `@` Mentions (Dates & Pages)** — Added `DateMentionNode.tsx` (live relative chip with popover date picker & reminder highlight), `MentionMenu.tsx` (`@today`, `@tomorrow`, `@yesterday`, natural dates like `@dec 28` / `@in 3 days` / `@next mon`, and `@<page>` linking), and wired into `editorExtensions.ts`, `NoteEditor.tsx`, `shared/markdownSerializer.ts`, and `shared/textExtractor.ts`.
-- [ ] **Milestone 3 — Arbitrary File Attachments & Inline Previews**
+- [x] **Milestone 3 — Arbitrary File Attachments & Inline Previews** — Upgraded `FileChip.tsx` with file-type icons (`.pdf`, `.pptx`, `.zip`, `.mp3`, spreadsheets, code, video), inline `<audio controls>` playback, toggleable inline PDF preview drawer, and added drag-over drop banner in `NoteEditor.tsx`.
 - [ ] **Milestone 4 — Offline PWA Support**
 - [ ] **Milestone 5 — Power Shortcuts, Spellcheck Toggle, Page Stats & Icon Polish**
 - [ ] **Verification — Extend `scripts/verify.ts`, Typecheck, Build, Verify & Clean Commit**
