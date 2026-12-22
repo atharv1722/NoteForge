@@ -1310,6 +1310,8 @@ export const WorkspaceApp: React.FC = () => {
               canGoForward={canGoForward}
               focusMode={focusMode}
               saveStatus={saveStatus}
+              statusMessage={toastMessage}
+              scrollContainerRef={mainScrollRef}
               exportingPdf={exportingPdf}
               commentCount={(activePage?.comments ?? []).filter((c) => !c.resolved).length}
               commentsOpen={commentsOpen}
@@ -1633,9 +1635,9 @@ export const WorkspaceApp: React.FC = () => {
           onClose={() => setLightbox({ src: null })}
         />
 
-        {/* Subtle Toast */}
-        {toastMessage && (
-          <div className="no-print fixed bottom-4 right-4 z-50 px-3.5 py-2 rounded-lg notion-popover text-xs text-textPrimary flex items-center gap-2">
+        {/* Subtle Fallback Toast (only shown on special views without TopBar) */}
+        {toastMessage && (activeTab?.target === '__NEW__' || activeTab?.target === '__HOME__' || focusMode) && (
+          <div className="no-print nf-island fixed top-3 left-1/2 -translate-x-1/2 z-50 px-3.5 py-1.5 rounded-full notion-popover text-xs font-medium text-textPrimary flex items-center gap-2">
             <span>{toastMessage}</span>
           </div>
         )}

@@ -835,3 +835,220 @@ html:not(.dark) .hljs-variable,
     color: #1F2328 !important;
   }
 }
+
+/* =========================================================
+   Part 7 — Signature Micro-Animations (Tactile & OLED-Clean)
+   ========================================================= */
+:root {
+  --nf-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --nf-dur-fast: 140ms;
+  --nf-dur-mid: 210ms;
+}
+
+@keyframes nf-popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes nf-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes nf-drawer-in {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes nf-island-in {
+  from {
+    opacity: 0;
+    transform: scale(0.88) translateY(-1px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes nf-check-pop {
+  0% {
+    transform: scale(0.82);
+  }
+  60% {
+    transform: scale(1.1);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes nf-strike-sweep {
+  from {
+    background-size: 0% 1.5px;
+  }
+  to {
+    background-size: 100% 1.5px;
+  }
+}
+
+@keyframes nf-toggle-unfold {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes nf-pulse-soft {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.notion-popover {
+  animation: nf-popover-in var(--nf-dur-fast) var(--nf-ease);
+  transform-origin: top center;
+}
+
+.nf-modal-in {
+  animation: nf-modal-in var(--nf-dur-mid) var(--nf-ease);
+}
+
+.nf-drawer-in {
+  animation: nf-drawer-in var(--nf-dur-mid) var(--nf-ease);
+}
+
+.nf-island {
+  animation: nf-island-in var(--nf-dur-mid) var(--nf-ease);
+  transition: width var(--nf-dur-mid) var(--nf-ease),
+    background-color var(--nf-dur-fast) ease,
+    border-color var(--nf-dur-fast) ease,
+    opacity var(--nf-dur-fast) ease;
+}
+
+.nf-pulse-soft {
+  animation: nf-pulse-soft 1.6s ease-in-out infinite;
+}
+
+.nf-card-lift {
+  transition: transform var(--nf-dur-mid) var(--nf-ease),
+    border-color var(--nf-dur-fast) ease,
+    box-shadow var(--nf-dur-mid) var(--nf-ease);
+}
+.nf-card-lift:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.16);
+}
+html[data-theme='light'] .nf-card-lift:hover {
+  box-shadow: 0 8px 20px rgba(15, 15, 15, 0.08);
+}
+
+/* Smooth shared-element pill */
+.nf-sliding-pill {
+  transition: transform var(--nf-dur-mid) var(--nf-ease),
+    width var(--nf-dur-mid) var(--nf-ease),
+    opacity var(--nf-dur-fast) ease;
+  will-change: transform, width;
+}
+
+/* Active sidebar left rail */
+.nf-sidebar-active-rail {
+  position: relative;
+}
+.nf-sidebar-active-rail::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 5px;
+  bottom: 5px;
+  width: 2.5px;
+  border-radius: 9999px;
+  background-color: var(--accent-primary);
+  animation: nf-island-in var(--nf-dur-fast) var(--nf-ease);
+}
+
+/* Task List SVG pop & strikethrough sweep */
+.noteforge-editor .ProseMirror ul[data-type='taskList'] li > label input[type='checkbox']:checked {
+  animation: nf-check-pop 200ms var(--nf-ease);
+}
+
+.noteforge-editor .ProseMirror ul[data-type='taskList'] li[data-checked='true'] > div > p {
+  text-decoration: none;
+  background-image: linear-gradient(currentColor, currentColor);
+  background-repeat: no-repeat;
+  background-position: 0 54%;
+  background-size: 100% 1.5px;
+  animation: nf-strike-sweep 220ms var(--nf-ease) forwards;
+}
+
+/* Toggle block smooth unfold */
+.noteforge-toggle-block[data-open='true'] .noteforge-toggle-summary ~ * {
+  animation: nf-toggle-unfold var(--nf-dur-mid) var(--nf-ease);
+}
+
+/* Flashcard 3D flip scene */
+.nf-flashcard-scene {
+  perspective: 1200px;
+}
+.nf-flashcard-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 280ms var(--nf-ease);
+}
+.nf-flashcard-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+.nf-flashcard-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.nf-flashcard-back {
+  transform: rotateY(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notion-popover,
+  .nf-modal-in,
+  .nf-drawer-in,
+  .nf-island,
+  .nf-pulse-soft,
+  .nf-card-lift,
+  .nf-sliding-pill,
+  .nf-sidebar-active-rail::before,
+  .nf-flashcard-inner,
+  .noteforge-toggle-block[data-open='true'] .noteforge-toggle-summary ~ *,
+  .noteforge-editor .ProseMirror ul[data-type='taskList'] li > label input[type='checkbox']:checked,
+  .noteforge-editor .ProseMirror ul[data-type='taskList'] li[data-checked='true'] > div > p {
+    animation: none !important;
+    transition: none !important;
+  }
+}

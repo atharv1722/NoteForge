@@ -82,3 +82,13 @@
 - [x] **Milestone 4 — Offline PWA Support** — Added `public/manifest.webmanifest`, `public/icons/icon.svg`, generated `icon-192.png` & `icon-512.png`, created dual-mode-safe `public/sw.js` (precaches shell, cache-first static, network-first navigation, bypasses `/api/` & `/assets/`), updated `index.html`, and registered SW in `src/main.tsx`.
 - [x] **Milestone 5 — Power Shortcuts, Spellcheck Toggle, Page Stats & Icon Polish** — Added `PowerShortcuts.ts` (`Ctrl+Shift+0..9` block transforms, `Tab`/`Shift+Tab` toggle nesting, `Ctrl+Alt+T` expand/collapse all toggles), per-page `spellcheck` toggle in `shared/types.ts`/`server/storage.ts`/`indexedDbAdapter.ts`/`NoteEditor.tsx`, Word/Character/Reading-time readout in `PageSettingsMenu.tsx`/`TopBar.tsx`/`App.tsx`, and removed outer card border/ring/background around overlapping cover icon in `PageHeader.tsx`.
 - [x] **Verification — Extend `scripts/verify.ts`, Typecheck, Build, Verify & Clean Commit** — Added Part 6 checks (PWA manifest/icons/SW, `@today` date mention chip, `Ctrl+Alt+T` toggle all, PDF file card upload/preview button, full-text body search `<mark>` snippet + `Title only` filter, page stats + spellcheck toggle) to `scripts/verify.ts`; fixed `Ctrl+Alt+T` New Tab conflict in `App.tsx` and global `Escape` handling in `QuickFindModal.tsx`; `npx tsc --noEmit`, `npm run build`, and `npm run verify` (34/34 passed, 0 failed, 0 console/page errors) all clean.
+
+---
+
+# NoteForge Overhaul — Part 7 Progress (Micro-Animations, Weekly Timetable & Power-Ups)
+
+## Milestones (Part 7)
+- [x] **Milestone 1 — Signature Micro-Animations (Tactile & OLED-Clean)** — Added GPU-accelerated motion tokens, popover/modal/drawer/island/toggle-unfold/checkbox-pop/strikethrough-sweep/gallery-lift/3D-flashcard styles + `prefers-reduced-motion` guard in `src/index.css`; sliding shared-element active pills in `TabBar.tsx` & `DatabaseWorkspaceView.tsx`; active left rail in `Sidebar.tsx`; Dynamic Island status morph & `1.5px` reading progress bar in `TopBar.tsx`/`App.tsx`; drawer/modal entrance transitions.
+- [ ] **Milestone 2 — Native Weekly Timetable (`TimetableView.tsx`)**
+- [ ] **Milestone 3 — Student & Dev Power-Ups (Focus Timer, Palette Actions, Flashcards)**
+- [ ] **Verification — Extend `scripts/verify.ts`, Typecheck, Build, Verify & Clean Commit**

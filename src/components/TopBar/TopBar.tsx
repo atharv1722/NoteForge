@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
   ArrowRight,
+  Check,
   ChevronRight,
   ExternalLink,
   FileArchive,
@@ -35,9 +36,12 @@ export const TopBar: React.FC<{
   canGoForward: boolean;
   focusMode: boolean;
   saveStatus: SaveStatus;
+  statusMessage?: string | null;
+  scrollContainerRef?: React.RefObject<HTMLDivElement>;
   exportingPdf: boolean;
   commentCount?: number;
   commentsOpen?: boolean;
+  focusTimerSlot?: React.ReactNode;
   onGoBack: () => void;
   onGoForward: () => void;
   onNavigatePage: (pageId: string, options?: { newTab?: boolean }) => void;
@@ -48,6 +52,7 @@ export const TopBar: React.FC<{
   onMoveToPage: () => void;
   onSaveAsTemplate: () => void;
   onOpenHistory: () => void;
+  onOpenFlashcards?: () => void;
   onDeletePage: () => void;
   onToggleFocusMode: () => void;
   onExportPdf: () => void;
@@ -66,9 +71,12 @@ export const TopBar: React.FC<{
   canGoForward,
   focusMode,
   saveStatus,
+  statusMessage = null,
+  scrollContainerRef,
   exportingPdf,
   commentCount = 0,
   commentsOpen = false,
+  focusTimerSlot,
   onGoBack,
   onGoForward,
   onNavigatePage,
@@ -79,6 +87,7 @@ export const TopBar: React.FC<{
   onMoveToPage,
   onSaveAsTemplate,
   onOpenHistory,
+  onOpenFlashcards,
   onDeletePage,
   onToggleFocusMode,
   onExportPdf,
@@ -88,8 +97,47 @@ export const TopBar: React.FC<{
   const [exportOpen, setExportOpen] = useState(false);
   const [exportMenuPos, setExportMenuPos] = useState<{ top: number; left: number } | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [showSavedChip, setShowSavedChip] = useState(false);
+  const [readProgress, setReadProgress] = useState(0);
+  const prevSaveStatusRef = useRef<SaveStatus>(saveStatus);
   const exportBtnRef = useRef<HTMLButtonElement>(null);
   const exportMenuRef = useRef<HTMLDivElement>(null);
+
+  // Dynamic Island "Saved ✓" transient morph after saving completes
+  useEffect(() => {
+    if (prevSaveStatusRef.current === 'saving' && saveStatus === 'saved') {
+      setShowSavedChip(true);
+      const t = window.setTimeout(() => setShowSavedChip(false), 1800);
+      prevSaveStatusRef.current = saveStatus;
+      return () => window.clearTimeout(t);
+    }
+    prevSaveStatusRef.current = saveStatus;
+  }, [saveStatus]);
+
+  // Whisper-thin 1.5px reading progress bar (GPU scaleX via rAF)
+  useEffect(() => {
+    const el = scrollContainerRef?.current;
+    if (!el || !activePageId) {
+      setReadProgress(0);
+      return;
+    }
+    let raf = 0;
+    const update = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const max = el.scrollHeight - el.clientHeight;
+        setReadProgress(max > 40 ? Math.min(1, Math.max(0, el.scrollTop / max)) : 0);
+      });
+    };
+    update();
+    el.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    return () => {
+      cancelAnimationFrame(raf);
+      el.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+    };
+  }, [scrollContainerRef, activePageId]);
 
   useEffect(() => {
     if (!exportOpen) return;
@@ -150,8 +198,20 @@ export const TopBar: React.FC<{
   }
 
   return (
-    <header className="no-print h-11 px-3 bg-canvas flex items-center justify-between gap-3 select-none shrink-0">
-      {/* Left: History Back/Forward + Breadcrumbs + Locked Pill + Transient Saving */}
+    <header className="no-print relative h-11 px-3 bg-canvas flex items-center justify-between gap-3 select-none shrink-0 border-b border-borderSubtle/40">
+      {/* Whisper-thin 1.5px Reading Progress Bar */}
+      {activePageId && readProgress > 0 && (
+        <div
+          aria-hidden="true"
+          style={{
+            transform: `scaleX(${readProgress})`,
+            transformOrigin: '0% 50%',
+          }}
+          className="pointer-events-none absolute left-0 right-0 bottom-0 h-[1.5px] bg-accent/80 transition-transform duration-75"
+        />
+      )}
+
+      {/* Left: History Back/Forward + Breadcrumbs + Locked Pill */}
       <div className="flex items-center gap-1 min-w-0">
         <div className="flex items-center gap-0.5 mr-1 shrink-0">
           <button
@@ -234,21 +294,46 @@ export const TopBar: React.FC<{
           </button>
         )}
 
-        {saveStatus === 'saving' && (
-          <span className="ml-2 text-[11px] text-textMuted shrink-0">
-            Saving...
-          </span>
-        )}
-        {saveStatus === 'error' && (
-          <span className="ml-2 text-[11px] text-red-400 shrink-0">
-            Save error
-          </span>
+        {/* Dynamic Island-style Status Morph Capsule */}
+        {(statusMessage || saveStatus === 'saving' || saveStatus === 'error' || showSavedChip) && (
+          <div
+            role="status"
+            data-status-island="true"
+            className={`nf-island ml-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border shrink-0 ${
+              saveStatus === 'error' && !statusMessage
+                ? 'bg-[var(--notion-highlight-red)] border-[var(--notion-text-red)]/30 text-[var(--notion-text-red)]'
+                : statusMessage || showSavedChip
+                ? 'bg-elevated border-borderStrong/80 text-textPrimary shadow-sm'
+                : 'bg-elevated/70 border-borderSubtle text-textSecondary'
+            }`}
+          >
+            {statusMessage ? (
+              <>
+                <Check className="w-3 h-3 text-accent shrink-0" />
+                <span className="truncate max-w-[200px]">{statusMessage}</span>
+              </>
+            ) : saveStatus === 'saving' ? (
+              <>
+                <Loader2 className="w-3 h-3 animate-spin text-accent shrink-0" />
+                <span>Saving…</span>
+              </>
+            ) : saveStatus === 'error' ? (
+              <span>Save error</span>
+            ) : (
+              <>
+                <Check className="w-3 h-3 text-[var(--notion-text-green)] shrink-0" />
+                <span>Saved</span>
+              </>
+            )}
+          </div>
         )}
       </div>
 
-      {/* Right: Quiet Ghost Controls — Export, ★ Favorite, ••• Page Settings */}
-      {activePageId && (
-        <div className="flex items-center gap-0.5 shrink-0">
+      {/* Right: Focus Timer Pill + Quiet Ghost Controls — Export, ★ Favorite, ••• Page Settings */}
+      <div className="flex items-center gap-1 shrink-0">
+        {focusTimerSlot}
+        {activePageId && (
+          <div className="flex items-center gap-0.5 shrink-0">
           {/* Quiet Ghost Export */}
           <div className="relative">
             <button
@@ -421,6 +506,7 @@ export const TopBar: React.FC<{
                 onMoveTo={onMoveToPage}
                 onSaveAsTemplate={onSaveAsTemplate}
                 onOpenHistory={onOpenHistory}
+                onOpenFlashcards={onOpenFlashcards}
                 onDelete={onDeletePage}
                 onClose={() => setMoreOpen(false)}
               />
@@ -428,6 +514,7 @@ export const TopBar: React.FC<{
           </div>
         </div>
       )}
+      </div>
     </header>
   );
 };

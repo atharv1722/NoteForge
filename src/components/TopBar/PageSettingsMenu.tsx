@@ -34,6 +34,7 @@ export const PageSettingsMenu: React.FC<{
   onMoveTo: () => void;
   onSaveAsTemplate: () => void;
   onOpenHistory: () => void;
+  onOpenFlashcards?: () => void;
   onDelete: () => void;
   onClose: () => void;
 }> = ({
@@ -47,6 +48,7 @@ export const PageSettingsMenu: React.FC<{
   onMoveTo,
   onSaveAsTemplate,
   onOpenHistory,
+  onOpenFlashcards,
   onDelete,
   onClose,
 }) => {
@@ -234,6 +236,20 @@ export const PageSettingsMenu: React.FC<{
         <History className="w-3.5 h-3.5 text-textMuted" />
         <span>Page history</span>
       </button>
+
+      {onOpenFlashcards && (
+        <button
+          type="button"
+          onClick={() => {
+            onClose();
+            onOpenFlashcards();
+          }}
+          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md hover:bg-hover text-left transition"
+        >
+          <LayoutTemplate className="w-3.5 h-3.5 text-textMuted" />
+          <span>Study flashcards</span>
+        </button>
+      )}
 
       <button
         type="button"

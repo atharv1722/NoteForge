@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -138,10 +138,27 @@ export const DatabaseWorkspaceView: React.FC<{
   const [editingPropId, setEditingPropId] = useState<string | null>(null);
   const [draggingRowId, setDraggingRowId] = useState<string | null>(null);
   const [dragOverGroupKey, setDragOverGroupKey] = useState<string | null>(null);
+  const viewTrackRef = useRef<HTMLDivElement>(null);
+  const viewTabRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const [viewPill, setViewPill] = useState<{ left: number; width: number } | null>(null);
 
   const activeView: DatabaseViewConfig =
     database.views.find((v) => v.id === database.activeViewId) ??
     database.views[0];
+
+  useLayoutEffect(() => {
+    const updateViewPill = () => {
+      const track = viewTrackRef.current;
+      const el = viewTabRefs.current.get(activeView.id);
+      if (!track || !el) return;
+      const tr = track.getBoundingClientRect();
+      const er = el.getBoundingClientRect();
+      setViewPill({ left: er.left - tr.left, width: er.width });
+    };
+    updateViewPill();
+    window.addEventListener('resize', updateViewPill);
+    return () => window.removeEventListener('resize', updateViewPill);
+  }, [activeView.id, database.views]);
 
   const titleProp = useMemo(
     () => getTitleProperty(database.properties),
@@ -533,7 +550,17 @@ export const DatabaseWorkspaceView: React.FC<{
     <div className={compactEmbed ? 'space-y-2.5 pb-2' : 'space-y-3 pb-16'}>
       {/* View Switcher Bar */}
       <div className="flex items-center justify-between gap-2 border-b border-borderSubtle pb-1.5 select-none">
-        <div className="flex items-center gap-1 flex-wrap">
+        <div ref={viewTrackRef} className="relative flex items-center gap-1 flex-wrap">
+          {viewPill && (
+            <div
+              aria-hidden="true"
+              style={{
+                width: `${viewPill.width}px`,
+                transform: `translateX(${viewPill.left}px)`,
+              }}
+              className="nf-sliding-pill pointer-events-none absolute top-0 bottom-0 rounded-md bg-hover z-0"
+            />
+          )}
           {database.views.map((view) => {
             const IconComp = VIEW_TYPE_META[view.type].Icon;
             const isActive = view.id === activeView.id;
@@ -541,6 +568,10 @@ export const DatabaseWorkspaceView: React.FC<{
             return (
               <div
                 key={view.id}
+                ref={(el) => {
+                  if (el) viewTabRefs.current.set(view.id, el);
+                  else viewTabRefs.current.delete(view.id);
+                }}
                 onClick={() =>
                   onChangeDatabase({ ...database, activeViewId: view.id })
                 }
@@ -549,9 +580,9 @@ export const DatabaseWorkspaceView: React.FC<{
                   setViewNameDraft(view.name);
                   setRenamingViewId(view.id);
                 }}
-                className={`group/vtab inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs cursor-pointer transition ${
+                className={`group/vtab relative z-10 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs cursor-pointer transition-colors duration-150 ${
                   isActive
-                    ? 'bg-hover text-textPrimary font-medium'
+                    ? 'text-textPrimary font-medium'
                     : 'text-textSecondary hover:text-textPrimary hover:bg-hover/60'
                 }`}
               >
@@ -1306,7 +1337,7 @@ export const DatabaseWorkspaceView: React.FC<{
               <div
                 key={row.id}
                 onClick={() => setSidePeekRowId(row.id)}
-                className="rounded-xl border border-borderSubtle bg-canvas hover:border-borderStrong overflow-hidden cursor-pointer transition flex flex-col"
+                className="nf-card-lift rounded-xl border border-borderSubtle bg-canvas hover:border-borderStrong overflow-hidden cursor-pointer flex flex-col"
               >
                 <div
                   className="h-24 border-b border-borderSubtle/60 flex items-end p-3"

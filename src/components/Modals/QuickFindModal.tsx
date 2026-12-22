@@ -173,7 +173,7 @@ export const QuickFindModal: React.FC<{
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl rounded-xl notion-popover overflow-hidden text-textPrimary"
+        className="nf-modal-in w-full max-w-2xl rounded-xl notion-popover overflow-hidden text-textPrimary"
       >
         {/* Search Input Row */}
         <div className="flex items-center gap-2.5 px-3.5 py-3 border-b border-borderSubtle">

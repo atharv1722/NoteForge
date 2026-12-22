@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Home, PanelLeft, Plus, Sparkles, X } from 'lucide-react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
+import { CalendarDays, Home, PanelLeft, Plus, Sparkles, X } from 'lucide-react';
 import type { OpenTabState, TreeNodeMeta } from '../../../shared/types';
 import { PageIconView } from '../Common/PageIconView';
 
@@ -26,14 +26,41 @@ export const TabBar: React.FC<{
 }) => {
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dropIndex, setDropIndex] = useState<number | null>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const tabElsRef = useRef<Map<string, HTMLDivElement>>(new Map());
+  const [pillStyle, setPillStyle] = useState<{ left: number; width: number } | null>(null);
+
+  useLayoutEffect(() => {
+    const updatePill = () => {
+      if (!activeTabId) {
+        setPillStyle(null);
+        return;
+      }
+      const el = tabElsRef.current.get(activeTabId);
+      const track = trackRef.current;
+      if (!el || !track) return;
+      const trackRect = track.getBoundingClientRect();
+      const elRect = el.getBoundingClientRect();
+      setPillStyle({
+        left: elRect.left - trackRect.left,
+        width: elRect.width,
+      });
+    };
+    updatePill();
+    window.addEventListener('resize', updatePill);
+    return () => window.removeEventListener('resize', updatePill);
+  }, [activeTabId, tabs, sidebarCollapsed]);
 
   const nodeMap = new Map(treeNodes.map((n) => [n.id, n]));
 
   const resolveTabDisplay = (
     tab: OpenTabState
-  ): { title: string; iconType: 'home' | 'new' | 'page'; iconValue: string } => {
+  ): { title: string; iconType: 'home' | 'new' | 'timetable' | 'page'; iconValue: string } => {
     if (tab.target === '__HOME__') {
       return { title: 'Home', iconType: 'home', iconValue: '' };
+    }
+    if (tab.target === '__TIMETABLE__') {
+      return { title: 'Timetable', iconType: 'timetable', iconValue: '' };
     }
     if (tab.target === '__NEW__') {
       return { title: 'New tab', iconType: 'new', iconValue: '' };
@@ -63,7 +90,17 @@ export const TabBar: React.FC<{
         </button>
       )}
 
-      <div className="flex items-end gap-0.5 min-w-0">
+      <div ref={trackRef} className="relative flex items-end gap-0.5 min-w-0">
+        {pillStyle && (
+          <div
+            aria-hidden="true"
+            style={{
+              width: `${pillStyle.width}px`,
+              transform: `translateX(${pillStyle.left}px)`,
+            }}
+            className="nf-sliding-pill pointer-events-none absolute top-0 h-[2px] rounded-full bg-accent z-20"
+          />
+        )}
         {tabs.map((tab, idx) => {
           const isActive = tab.id === activeTabId;
           const display = resolveTabDisplay(tab);
@@ -72,6 +109,10 @@ export const TabBar: React.FC<{
           return (
             <div
               key={tab.id}
+              ref={(el) => {
+                if (el) tabElsRef.current.set(tab.id, el);
+                else tabElsRef.current.delete(tab.id);
+              }}
               role="tab"
               aria-selected={isActive}
               draggable
@@ -123,6 +164,8 @@ export const TabBar: React.FC<{
 
               {display.iconType === 'home' ? (
                 <Home className="w-3.5 h-3.5 text-textMuted shrink-0" />
+              ) : display.iconType === 'timetable' ? (
+                <CalendarDays className="w-3.5 h-3.5 text-textMuted shrink-0" />
               ) : display.iconType === 'new' ? (
                 <Sparkles className="w-3.5 h-3.5 text-textMuted shrink-0" />
               ) : (

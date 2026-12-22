@@ -410,9 +410,9 @@ export const Sidebar: React.FC<{
             }
           }}
           style={{ paddingLeft: `${depth * 12 + 6}px` }}
-          className={`group/row relative min-w-0 flex items-center gap-1 pr-1.5 py-[5px] rounded-md text-[13px] cursor-pointer transition ${
+          className={`group/row relative min-w-0 flex items-center gap-1 pr-1.5 py-[5px] rounded-md text-[13px] cursor-pointer transition-colors duration-150 ${
             isActive
-              ? 'bg-hover text-textPrimary font-medium'
+              ? 'nf-sidebar-active-rail bg-hover text-textPrimary font-medium'
               : 'text-textSecondary hover:bg-hover/80 hover:text-textPrimary'
           } ${
             isDropHere === 'inside'
@@ -629,9 +629,9 @@ export const Sidebar: React.FC<{
               onSelectHome({ newTab: true });
             }
           }}
-          className={`w-full flex items-center gap-2 px-2 py-[5px] rounded-md text-[13px] transition ${
+          className={`w-full flex items-center gap-2 px-2 py-[5px] rounded-md text-[13px] transition-colors duration-150 ${
             activeTarget === '__HOME__'
-              ? 'bg-hover text-textPrimary font-medium'
+              ? 'nf-sidebar-active-rail bg-hover text-textPrimary font-medium'
               : 'text-textSecondary hover:text-textPrimary hover:bg-hover'
           }`}
         >

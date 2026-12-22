@@ -121,7 +121,7 @@ export const CommentsDrawer: React.FC<{
   };
 
   return (
-    <aside className="no-print w-80 shrink-0 h-screen border-l border-borderSubtle bg-sidebar flex flex-col z-30 select-none">
+    <aside className="no-print nf-drawer-in w-80 shrink-0 h-screen border-l border-borderSubtle bg-sidebar flex flex-col z-30 select-none">
       {/* Header */}
       <div className="h-11 px-3.5 border-b border-borderSubtle flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2 text-xs font-semibold text-textPrimary">

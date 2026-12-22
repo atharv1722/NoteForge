@@ -56,7 +56,7 @@ export const RowSidePeekDrawer: React.FC<{
   const otherProps = properties.filter((p) => p.id !== titleProp.id);
 
   return (
-    <aside className="no-print fixed inset-y-0 right-0 z-40 w-full max-w-[560px] bg-canvas border-l border-borderSubtle shadow-2xl flex flex-col">
+    <aside className="no-print nf-drawer-in fixed inset-y-0 right-0 z-40 w-full max-w-[560px] bg-canvas border-l border-borderSubtle shadow-2xl flex flex-col">
       {/* Header Bar */}
       <div className="h-11 px-3.5 border-b border-borderSubtle flex items-center justify-between shrink-0 select-none">
         <div className="flex items-center gap-1">
