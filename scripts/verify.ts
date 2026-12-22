@@ -13,6 +13,7 @@ import {
   stripNotionUuid,
 } from '../src/importers/markdownToProseMirror';
 import { csvToDatabaseData } from '../src/importers/csvToDatabase';
+import { extractFlashcardsFromDoc } from '../src/components/Modals/FlashcardsModal';
 import {
   evaluateFormulaExpression,
   evaluateRowFormula,
@@ -582,6 +583,48 @@ def fft(x):
     pwaDetail = `name=${manifest.name}, display=${manifest.display}, icons=${manifest.icons?.length ?? 0}`;
   }
   record('Part 6: PWA manifest, PNG/SVG icons & service worker', pwaOk, pwaDetail);
+
+  // 5e. Part 7 Unit: Flashcard extractor (toggles, H2 sections, Q:/A: pairs)
+  const deck = extractFlashcardsFromDoc({
+    type: 'doc',
+    content: [
+      {
+        type: 'toggleBlock',
+        attrs: { open: true },
+        content: [
+          { type: 'toggleSummary', content: [{ type: 'text', text: 'What is Big-O?' }] },
+          { type: 'paragraph', content: [{ type: 'text', text: 'Asymptotic upper bound.' }] },
+        ],
+      },
+      {
+        type: 'heading',
+        attrs: { level: 2 },
+        content: [{ type: 'text', text: 'Nyquist Theorem' }],
+      },
+      {
+        type: 'paragraph',
+        content: [{ type: 'text', text: 'Sample at least 2x highest frequency.' }],
+      },
+      {
+        type: 'paragraph',
+        content: [{ type: 'text', text: 'Q: What is HTTP 404?' }],
+      },
+      {
+        type: 'paragraph',
+        content: [{ type: 'text', text: 'A: Resource not found.' }],
+      },
+    ],
+  });
+  const fcOk =
+    deck.length === 3 &&
+    deck.some((c) => c.source === 'toggle' && c.front.includes('Big-O')) &&
+    deck.some((c) => c.source === 'heading' && c.front.includes('Nyquist')) &&
+    deck.some((c) => c.source === 'qa' && c.back.includes('not found'));
+  record(
+    'Part 7: flashcard parser (toggle + H2 + Q:/A:)',
+    fcOk,
+    `cards=${deck.length}, sources=${deck.map((c) => c.source).join(',')}`
+  );
 }
 
 async function runBrowserE2E(
@@ -1122,7 +1165,7 @@ async function runBrowserE2E(
     await page.waitForTimeout(550);
     await page.keyboard.press('Control+k');
     await page.waitForTimeout(250);
-    await page.getByPlaceholder(/Search titles, body text/i).fill('UniqueQuantumBeacon');
+    await page.getByPlaceholder(/Search notes/i).fill('UniqueQuantumBeacon');
     await page.waitForTimeout(200);
     const markVisible = await page
       .locator('mark')
@@ -1161,6 +1204,86 @@ async function runBrowserE2E(
       'E2E Part 6: page stats visible & spellcheck toggle',
       hasStats && spellAttr === 'false',
       `hasStats=${hasStats}, spellcheckAttr=${spellAttr}`
+    );
+
+    // 11. Part 7 E2E: Quick Find '>' command action (OLED theme + Focus timer), Flashcards modal & flip, Weekly Timetable + attendance
+    await page.keyboard.press('Control+k');
+    await page.waitForTimeout(200);
+    await page.getByPlaceholder(/Search notes/i).fill('>OLED');
+    await page.waitForTimeout(150);
+    await page.locator('[data-palette-command="theme-oled"]').click();
+    await page.waitForTimeout(150);
+    const oledTheme = await page.evaluate(() =>
+      document.documentElement.getAttribute('data-theme')
+    );
+
+    await page.keyboard.press('Control+k');
+    await page.waitForTimeout(200);
+    await page.getByPlaceholder(/Search notes/i).fill('>25m');
+    await page.waitForTimeout(150);
+    await page.locator('[data-palette-command="focus-25"]').click();
+    await page.waitForTimeout(200);
+    const timerText = await page
+      .locator('[data-focus-timer-pill="true"]')
+      .innerText()
+      .catch(() => '');
+    record(
+      'E2E Part 7: > command palette (OLED theme & 25m focus timer)',
+      oledTheme === 'oled' && /\d{2}:\d{2}/.test(timerText),
+      `theme=${oledTheme}, timer="${timerText.trim()}"`
+    );
+
+    // Flashcards modal from Algorithms page (contains a <details> toggle block)
+    await page.keyboard.press('Control+k');
+    await page.waitForTimeout(200);
+    await page.getByPlaceholder(/Search notes/i).fill('Algorithms');
+    await page.waitForTimeout(200);
+    await page.locator('[data-search-result]').first().click();
+    await page.waitForTimeout(350);
+    await page.getByRole('button', { name: 'Page settings', exact: true }).click();
+    await page.waitForTimeout(150);
+    await page.getByRole('button', { name: 'Study flashcards' }).click();
+    await page.waitForTimeout(200);
+    const fcModalVisible = await page
+      .locator('[data-flashcards-modal="true"]')
+      .isVisible()
+      .catch(() => false);
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(150);
+    const fcFlipped = await page
+      .locator('[data-flashcard-flipped="true"]')
+      .isVisible()
+      .catch(() => false);
+    await page.keyboard.press('Escape');
+    record(
+      'E2E Part 7: Flashcards modal & Space 3D flip',
+      fcModalVisible && fcFlipped,
+      `visible=${fcModalVisible}, flipped=${fcFlipped}`
+    );
+
+    // Weekly Timetable: open from sidebar, add class slot, log Present attendance -> 100%
+    await page.getByRole('button', { name: 'Timetable', exact: true }).click();
+    await page.waitForTimeout(250);
+    await page.getByRole('button', { name: 'Add class', exact: true }).click();
+    await page.waitForTimeout(150);
+    await page.getByPlaceholder(/Signals & Systems/i).fill('Signals & Systems');
+    await page.getByPlaceholder('Room 302').fill('Room 204');
+    await page.locator('form button[type="submit"]').click();
+    await page.waitForTimeout(200);
+    const slotVisible = await page
+      .locator('[data-timetable-slot="Signals & Systems"]')
+      .isVisible()
+      .catch(() => false);
+    await page.locator('button[title="Mark Signals & Systems Present"]').click();
+    await page.waitForTimeout(150);
+    const pctText = await page
+      .locator('[data-attendance-pct="Signals & Systems"]')
+      .innerText()
+      .catch(() => '');
+    record(
+      'E2E Part 7: Weekly Timetable add class & attendance tracker',
+      slotVisible && pctText.trim() === '100%',
+      `slotVisible=${slotVisible}, attendance="${pctText.trim()}"`
     );
 
     // Zero runtime errors
