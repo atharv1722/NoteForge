@@ -630,15 +630,15 @@ export const WorkspaceApp: React.FC = () => {
         return;
       }
 
-      // Reopen Last Closed Tab: Ctrl/Cmd+Shift+T or Alt+Shift+T
-      if ((mod || e.altKey) && e.shiftKey && e.key.toLowerCase() === 't') {
+      // Reopen Last Closed Tab: Ctrl/Cmd+Shift+T or Alt+Shift+T (exclude Ctrl+Alt+T)
+      if ((mod !== e.altKey) && e.shiftKey && e.key.toLowerCase() === 't') {
         e.preventDefault();
         reopenLastClosedTab();
         return;
       }
 
-      // New Tab: Ctrl/Cmd+T or Alt+T
-      if ((mod || e.altKey) && !e.shiftKey && e.key.toLowerCase() === 't') {
+      // New Tab: Ctrl/Cmd+T or Alt+T (exclude Ctrl+Alt+T used for Expand/Collapse All Toggles)
+      if ((mod !== e.altKey) && !e.shiftKey && e.key.toLowerCase() === 't') {
         e.preventDefault();
         openNewTab('__NEW__');
         return;

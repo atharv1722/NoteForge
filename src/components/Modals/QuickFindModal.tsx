@@ -119,6 +119,18 @@ export const QuickFindModal: React.FC<{
     };
   }, [open, treeNodes, activePage]);
 
+  useEffect(() => {
+    if (!open) return;
+    const onGlobalKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onGlobalKey);
+    return () => window.removeEventListener('keydown', onGlobalKey);
+  }, [open, onClose]);
+
   const results = useMemo(() => {
     if (!open) return [];
     // indexVersion dependency triggers recompute after async storage sync completes

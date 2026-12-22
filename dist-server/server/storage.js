@@ -30,6 +30,7 @@ function normalizePrefs(prefs, fallbackFont = 'sans') {
         locked: Boolean(prefs?.locked ?? DEFAULT_PAGE_PREFERENCES.locked),
         verified: Boolean(prefs?.verified ?? DEFAULT_PAGE_PREFERENCES.verified),
         verifiedAt: prefs?.verifiedAt ?? null,
+        spellcheck: prefs?.spellcheck !== false,
     };
 }
 function createDefaultMeta(firstPageId) {

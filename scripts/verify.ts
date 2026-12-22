@@ -44,6 +44,7 @@ const MIME_MAP: Record<string, string> = {
   '.js': 'application/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
@@ -550,6 +551,37 @@ def fft(x):
       healthFormula.value === 'On Track',
     `twoWay=${twoWayMirrored}, sum=${rollupSum}, pct=${rollupPct}%, formula="${healthFormula.ok ? healthFormula.value : 'err'}"`
   );
+
+  // 5d. Part 6 Unit: Offline PWA manifest, icons & service worker present in dist/
+  const manifestPath = path.resolve('dist/manifest.webmanifest');
+  const swPath = path.resolve('dist/sw.js');
+  const icon192Path = path.resolve('dist/icons/icon-192.png');
+  const icon512Path = path.resolve('dist/icons/icon-512.png');
+  const iconSvgPath = path.resolve('dist/icons/icon.svg');
+  let pwaOk = false;
+  let pwaDetail = 'missing files';
+  if (
+    fs.existsSync(manifestPath) &&
+    fs.existsSync(swPath) &&
+    fs.existsSync(icon192Path) &&
+    fs.existsSync(icon512Path) &&
+    fs.existsSync(iconSvgPath)
+  ) {
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8')) as {
+      name?: string;
+      display?: string;
+      icons?: unknown[];
+    };
+    const swText = fs.readFileSync(swPath, 'utf-8');
+    pwaOk =
+      manifest.name === 'NoteForge' &&
+      manifest.display === 'standalone' &&
+      Array.isArray(manifest.icons) &&
+      manifest.icons.length >= 2 &&
+      swText.includes('noteforge-shell-');
+    pwaDetail = `name=${manifest.name}, display=${manifest.display}, icons=${manifest.icons?.length ?? 0}`;
+  }
+  record('Part 6: PWA manifest, PNG/SVG icons & service worker', pwaOk, pwaDetail);
 }
 
 async function runBrowserE2E(
@@ -997,6 +1029,138 @@ async function runBrowserE2E(
       'E2E Part 5B: Linked Database (/linked-db) embeds live rows',
       linkedDbOk,
       `linkedRows=${linkedValues.length}, hasFormRow=${linkedDbOk}`
+    );
+
+    // 10. Part 6 E2E: Body text search snippet, @today date chip, file card upload, Ctrl+Alt+T toggles, word count & spellcheck
+    await page.getByLabel('Create new top-level page').click();
+    await page.waitForTimeout(300);
+    const p6Editor = page.locator('.ProseMirror').first();
+    await p6Editor.click();
+    await page.keyboard.type('UniqueQuantumBeacon body text note ');
+    await page.waitForTimeout(100);
+
+    // @today mention chip insertion
+    await page.keyboard.type('@today');
+    await page.waitForTimeout(180);
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(150);
+    const dateChipText = await page
+      .locator('[data-date-mention="true"]')
+      .first()
+      .innerText()
+      .catch(() => '');
+    record(
+      'E2E Part 6: @today inline date mention chip',
+      dateChipText.toLowerCase().includes('today'),
+      `chip="${dateChipText}"`
+    );
+
+    // Insert a toggle block via /toggle and verify Ctrl+Alt+T collapses & expands all toggles
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('/toggle');
+    await page.waitForTimeout(150);
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(150);
+    const toggleOpenBefore = await page
+      .locator('[data-toggle-block="true"]')
+      .first()
+      .getAttribute('data-open');
+    await page.keyboard.press('Control+Alt+t');
+    await page.waitForTimeout(150);
+    const toggleOpenAfterCollapse = await page
+      .locator('[data-toggle-block="true"]')
+      .first()
+      .getAttribute('data-open');
+    await page.keyboard.press('Control+Alt+t');
+    await page.waitForTimeout(150);
+    const toggleOpenAfterExpand = await page
+      .locator('[data-toggle-block="true"]')
+      .first()
+      .getAttribute('data-open');
+    record(
+      'E2E Part 6: Ctrl+Alt+T expand/collapse all toggles',
+      toggleOpenBefore === 'true' &&
+        toggleOpenAfterCollapse === 'false' &&
+        toggleOpenAfterExpand === 'true',
+      `before=${toggleOpenBefore}, collapsed=${toggleOpenAfterCollapse}, expanded=${toggleOpenAfterExpand}`
+    );
+
+    // File attachment card upload & render via /file
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('/file');
+    await page.waitForTimeout(150);
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(200);
+    const samplePdfPath = path.join(os.tmpdir(), `noteforge-sample-${Date.now()}.pdf`);
+    fs.writeFileSync(samplePdfPath, '%PDF-1.4\n% NoteForge sample attachment\n');
+    try {
+      await page
+        .locator('[data-file-attachment-empty="true"] input[type="file"]')
+        .setInputFiles(samplePdfPath);
+      await page
+        .locator('[data-file-attachment="true"]')
+        .first()
+        .waitFor({ timeout: 8000 });
+      const fileCardInfo = await page
+        .locator('[data-file-attachment="true"]')
+        .first()
+        .evaluate((el) => ({
+          ext: el.getAttribute('data-file-ext'),
+          text: el.textContent || '',
+        }));
+      record(
+        'E2E Part 6: file card upload & render (PDF preview button)',
+        fileCardInfo.ext === 'PDF' && fileCardInfo.text.includes('Preview'),
+        `ext=${fileCardInfo.ext}, hasPreview=${fileCardInfo.text.includes('Preview')}`
+      );
+    } finally {
+      if (fs.existsSync(samplePdfPath)) fs.unlinkSync(samplePdfPath);
+    }
+
+    // Wait for debounced save, then test Global Full-Text Search body snippet + Title only filter
+    await page.waitForTimeout(550);
+    await page.keyboard.press('Control+k');
+    await page.waitForTimeout(250);
+    await page.getByPlaceholder(/Search titles, body text/i).fill('UniqueQuantumBeacon');
+    await page.waitForTimeout(200);
+    const markVisible = await page
+      .locator('mark')
+      .filter({ hasText: /UniqueQuantumBeacon/i })
+      .first()
+      .isVisible()
+      .catch(() => false);
+    await page.getByRole('button', { name: 'Title only' }).click();
+    await page.waitForTimeout(150);
+    const filteredOutByTitleOnly = !(await page
+      .locator('[data-search-result]')
+      .first()
+      .isVisible()
+      .catch(() => false));
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(100);
+    record(
+      'E2E Part 6: full-text body search snippet & Title-only filter',
+      markVisible && filteredOutByTitleOnly,
+      `highlightSnippet=${markVisible}, titleOnlyFiltered=${filteredOutByTitleOnly}`
+    );
+
+    // Page stats (Words / Chars / Reading time) & Spellcheck toggle in PageSettingsMenu
+    await page.getByRole('button', { name: 'Page settings', exact: true }).click();
+    await page.waitForTimeout(150);
+    const statsText = await page.locator('body').innerText();
+    const hasStats =
+      /Words:\s*\d+/.test(statsText) &&
+      /Chars:\s*\d+/.test(statsText) &&
+      /Reading time:/i.test(statsText);
+    await page.getByRole('button', { name: 'Spellcheck' }).click();
+    await page.waitForTimeout(150);
+    const spellAttr = await page.locator('.ProseMirror').first().getAttribute('spellcheck');
+    await page.keyboard.press('Escape');
+    record(
+      'E2E Part 6: page stats visible & spellcheck toggle',
+      hasStats && spellAttr === 'false',
+      `hasStats=${hasStats}, spellcheckAttr=${spellAttr}`
     );
 
     // Zero runtime errors

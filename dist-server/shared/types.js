@@ -5,6 +5,7 @@ export const DEFAULT_PAGE_PREFERENCES = {
     locked: false,
     verified: false,
     verifiedAt: null,
+    spellcheck: true,
 };
 export const COVER_PRESETS = [
     {
