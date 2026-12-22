@@ -1,7 +1,16 @@
 import React, { useMemo } from 'react';
-import { Clock, Plus, Star } from 'lucide-react';
-import type { TreeNodeMeta } from '../../../shared/types';
+import { BookOpen, CalendarDays, Clock, Plus, Star } from 'lucide-react';
+import type {
+  TimetableData,
+  TimetableSlot,
+  TreeNodeMeta,
+} from '../../../shared/types';
 import { PageIconView } from '../Common/PageIconView';
+import {
+  computeAttendanceStats,
+  getTodayTimetableDay,
+  timeToMinutes,
+} from '../Timetable/TimetableView';
 
 function formatRelativeDate(iso: string): string {
   const diffMs = Date.now() - new Date(iso).getTime();
@@ -18,9 +27,20 @@ function formatRelativeDate(iso: string): string {
 export const HomeView: React.FC<{
   workspaceName: string;
   treeNodes: TreeNodeMeta[];
+  timetable?: TimetableData;
   onOpenPage: (pageId: string, options?: { newTab?: boolean }) => void;
+  onOpenTimetable?: () => void;
+  onOpenLectureNote?: (slot: TimetableSlot) => void;
   onCreatePage: () => void;
-}> = ({ workspaceName, treeNodes, onOpenPage, onCreatePage }) => {
+}> = ({
+  workspaceName,
+  treeNodes,
+  timetable,
+  onOpenPage,
+  onOpenTimetable,
+  onOpenLectureNote,
+  onCreatePage,
+}) => {
   const activePages = useMemo(
     () => treeNodes.filter((n) => !n.isTrashed),
     [treeNodes]
@@ -47,6 +67,14 @@ export const HomeView: React.FC<{
     [activePages]
   );
 
+  const todayDay = useMemo(() => getTodayTimetableDay(), []);
+  const todaysClasses = useMemo(() => {
+    if (!todayDay || !timetable?.slots?.length) return [];
+    return timetable.slots
+      .filter((s) => s.day === todayDay)
+      .sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
+  }, [timetable, todayDay]);
+
   return (
     <div className="flex-1 py-14 px-6 sm:px-12 select-none">
       <div className="max-w-[720px] mx-auto space-y-10">
@@ -69,6 +97,77 @@ export const HomeView: React.FC<{
             <span>New page</span>
           </button>
         </div>
+
+        {/* Compact Today's Classes Widget */}
+        {todaysClasses.length > 0 && (
+          <section className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5 text-xs font-medium text-textSecondary">
+                <CalendarDays className="w-3.5 h-3.5 text-accent" />
+                <span>Today&apos;s Classes ({todayDay})</span>
+              </div>
+              {onOpenTimetable && (
+                <button
+                  type="button"
+                  onClick={onOpenTimetable}
+                  className="text-[11px] text-textMuted hover:text-textPrimary transition"
+                >
+                  Open timetable →
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {todaysClasses.map((slot) => {
+                const stats = computeAttendanceStats(
+                  timetable?.attendance?.[slot.subject]
+                );
+                return (
+                  <div
+                    key={slot.id}
+                    style={{
+                      backgroundColor: `var(--notion-block-bg-${slot.color || 'blue'})`,
+                    }}
+                    className="nf-card-lift rounded-lg border border-borderSubtle px-3.5 py-2.5 flex items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-textPrimary truncate">
+                        {slot.subject}
+                      </div>
+                      <div className="text-[11px] text-textSecondary truncate">
+                        {slot.startTime}–{slot.endTime}
+                        {slot.room ? ` • ${slot.room}` : ''}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {stats.percent !== null && (
+                        <span
+                          style={{
+                            backgroundColor: `var(--notion-highlight-${stats.tone})`,
+                            color: `var(--notion-text-${stats.tone})`,
+                          }}
+                          className="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold"
+                        >
+                          {stats.percent}%
+                        </span>
+                      )}
+                      {onOpenLectureNote && (
+                        <button
+                          type="button"
+                          title={`Open lecture note for ${slot.subject}`}
+                          onClick={() => onOpenLectureNote(slot)}
+                          className="p-1 rounded hover:bg-canvas/70 text-textSecondary hover:text-textPrimary transition"
+                        >
+                          <BookOpen className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         {/* Favorites Section */}
         {favoritePages.length > 0 && (

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  CalendarDays,
   ChevronRight,
   Copy,
   Database,
@@ -32,6 +33,7 @@ export const Sidebar: React.FC<{
   onCollapse: () => void;
   onRenameWorkspace: (name: string) => void;
   onSelectHome: (options?: { newTab?: boolean }) => void;
+  onSelectTimetable: (options?: { newTab?: boolean }) => void;
   onSelectPage: (pageId: string, options?: { newTab?: boolean }) => void;
   onCreatePage: (parentId: string | null) => void;
   onCreateDatabase: (parentId: string | null) => void;
@@ -58,6 +60,7 @@ export const Sidebar: React.FC<{
   onCollapse,
   onRenameWorkspace,
   onSelectHome,
+  onSelectTimetable,
   onSelectPage,
   onCreatePage,
   onCreateDatabase,
@@ -637,6 +640,25 @@ export const Sidebar: React.FC<{
         >
           <Home className="w-4 h-4 text-textMuted" />
           <span>Home</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={(e) => onSelectTimetable({ newTab: e.ctrlKey || e.metaKey })}
+          onAuxClick={(e) => {
+            if (e.button === 1) {
+              e.preventDefault();
+              onSelectTimetable({ newTab: true });
+            }
+          }}
+          className={`w-full flex items-center gap-2 px-2 py-[5px] rounded-md text-[13px] transition-colors duration-150 ${
+            activeTarget === '__TIMETABLE__'
+              ? 'nf-sidebar-active-rail bg-hover text-textPrimary font-medium'
+              : 'text-textSecondary hover:text-textPrimary hover:bg-hover'
+          }`}
+        >
+          <CalendarDays className="w-4 h-4 text-textMuted" />
+          <span>Timetable</span>
         </button>
       </div>
 

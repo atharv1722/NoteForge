@@ -14,6 +14,8 @@ import {
   type ProseMirrorNode,
   type TabViewTarget,
   type ThemeId,
+  type TimetableData,
+  type TimetableSlot,
   type TreeNodeMeta,
   type WorkspaceMeta,
 } from '../shared/types';
@@ -28,6 +30,11 @@ import { WorkspaceProvider } from './context/WorkspaceContext';
 import { TabBar } from './components/TabBar/TabBar';
 import { NewTabPicker } from './components/Views/NewTabPicker';
 import { HomeView } from './components/Views/HomeView';
+import {
+  normalizeTimetableData,
+  TimetableView,
+} from './components/Timetable/TimetableView';
+import { BUILT_IN_TEMPLATES } from './templates/builtInTemplates';
 import { Sidebar } from './components/Sidebar/Sidebar';
 import { TopBar, type SaveStatus } from './components/TopBar/TopBar';
 import { PageHeader } from './components/PageHeader/PageHeader';
@@ -292,11 +299,18 @@ export const WorkspaceApp: React.FC = () => {
     async function syncTarget() {
       await flushPendingSave();
 
-      if (!activeTarget || activeTarget === '__NEW__' || activeTarget === '__HOME__') {
+      if (
+        !activeTarget ||
+        activeTarget === '__NEW__' ||
+        activeTarget === '__HOME__' ||
+        activeTarget === '__TIMETABLE__'
+      ) {
         setActivePage(null);
         document.title =
           activeTarget === '__HOME__'
             ? 'Home'
+            : activeTarget === '__TIMETABLE__'
+            ? 'Timetable'
             : activeTarget === '__NEW__'
             ? 'New tab'
             : workspaceMeta?.name || 'NoteForge';
@@ -376,6 +390,7 @@ export const WorkspaceApp: React.FC = () => {
           (t) =>
             t.target === '__NEW__' ||
             t.target === '__HOME__' ||
+            t.target === '__TIMETABLE__' ||
             validIds.has(t.target)
         );
 
@@ -526,6 +541,7 @@ export const WorkspaceApp: React.FC = () => {
     if (
       popped.target !== '__NEW__' &&
       popped.target !== '__HOME__' &&
+      popped.target !== '__TIMETABLE__' &&
       !validIds.has(popped.target)
     ) {
       return;
@@ -888,6 +904,7 @@ export const WorkspaceApp: React.FC = () => {
       const updatedTabs = tabsRef.current.map((t) =>
         t.target !== '__NEW__' &&
         t.target !== '__HOME__' &&
+        t.target !== '__TIMETABLE__' &&
         !validIds.has(t.target)
           ? {
               ...t,
@@ -1161,6 +1178,57 @@ export const WorkspaceApp: React.FC = () => {
     navigateInActiveTab(page.id);
   };
 
+  const handleUpdateTimetable = (nextTimetable: TimetableData) => {
+    handleUpdateWorkspaceMeta({ timetable: nextTimetable });
+  };
+
+  const handleOpenLectureNote = async (slot: TimetableSlot) => {
+    if (
+      slot.linkedPageId &&
+      treeNodes.some((n) => n.id === slot.linkedPageId && !n.isTrashed)
+    ) {
+      navigateInActiveTab(slot.linkedPageId);
+      return;
+    }
+
+    await flushPendingSave();
+    const lectureTpl = BUILT_IN_TEMPLATES[0];
+    const dateStamp = new Date().toLocaleDateString(undefined, {
+      month: 'short',
+      day: 'numeric',
+    });
+    const noteTitle = `${slot.subject} — ${dateStamp}`;
+    const clonedContent = lectureTpl
+      ? (JSON.parse(JSON.stringify(lectureTpl.content)) as ProseMirrorNode)
+      : { type: 'doc', content: [{ type: 'paragraph' }] };
+
+    try {
+      const { page, tree } = await storage.createPage({
+        parentId: null,
+        title: noteTitle,
+        icon: `eng:book:${slot.color === 'default' ? 'blue' : slot.color}`,
+        content: clonedContent,
+      });
+      const currentTt = normalizeTimetableData(workspaceMeta?.timetable);
+      const nextTt: TimetableData = {
+        ...currentTt,
+        slots: currentTt.slots.map((s) =>
+          s.id === slot.id ? { ...s, linkedPageId: page.id } : s
+        ),
+      };
+      handleUpdateWorkspaceMeta({ timetable: nextTt });
+      preloadedPageRef.current = page;
+      setTreeNodes(tree.nodes);
+      setActivePage(page);
+      navigateInActiveTab(page.id);
+      showToast(`Created lecture note "${noteTitle}"`);
+    } catch (err) {
+      showToast(
+        `Lecture note error: ${err instanceof Error ? err.message : String(err)}`
+      );
+    }
+  };
+
   const activeTreeMeta = useMemo(
     () =>
       activePage
@@ -1243,6 +1311,9 @@ export const WorkspaceApp: React.FC = () => {
             onSelectHome={(options) => {
               handleNavigateTarget('__HOME__', options);
             }}
+            onSelectTimetable={(options) => {
+              handleNavigateTarget('__TIMETABLE__', options);
+            }}
             onSelectPage={(id, options) => {
               handleNavigateTarget(id, options);
             }}
@@ -1296,7 +1367,9 @@ export const WorkspaceApp: React.FC = () => {
             />
           )}
 
-          {activeTab?.target !== '__NEW__' && activeTab?.target !== '__HOME__' && (
+          {activeTab?.target !== '__NEW__' &&
+            activeTab?.target !== '__HOME__' &&
+            activeTab?.target !== '__TIMETABLE__' && (
             <TopBar
               activePageId={activePage?.id ?? null}
               treeNodes={treeNodes}
@@ -1387,11 +1460,25 @@ export const WorkspaceApp: React.FC = () => {
               <HomeView
                 workspaceName={workspaceMeta?.name || 'My Workspace'}
                 treeNodes={treeNodes}
+                timetable={workspaceMeta?.timetable}
                 onOpenPage={(pageId, options) =>
                   handleNavigateTarget(pageId, options)
                 }
+                onOpenTimetable={() => handleNavigateTarget('__TIMETABLE__')}
+                onOpenLectureNote={(slot) => {
+                  void handleOpenLectureNote(slot);
+                }}
                 onCreatePage={() => {
                   void handleCreatePage(null);
+                }}
+              />
+            ) : activeTab?.target === '__TIMETABLE__' ? (
+              <TimetableView
+                timetable={workspaceMeta?.timetable}
+                treeNodes={treeNodes}
+                onChangeTimetable={handleUpdateTimetable}
+                onOpenLectureNote={(slot) => {
+                  void handleOpenLectureNote(slot);
                 }}
               />
             ) : activePage ? (
@@ -1636,7 +1723,11 @@ export const WorkspaceApp: React.FC = () => {
         />
 
         {/* Subtle Fallback Toast (only shown on special views without TopBar) */}
-        {toastMessage && (activeTab?.target === '__NEW__' || activeTab?.target === '__HOME__' || focusMode) && (
+        {toastMessage &&
+          (activeTab?.target === '__NEW__' ||
+            activeTab?.target === '__HOME__' ||
+            activeTab?.target === '__TIMETABLE__' ||
+            focusMode) && (
           <div className="no-print nf-island fixed top-3 left-1/2 -translate-x-1/2 z-50 px-3.5 py-1.5 rounded-full notion-popover text-xs font-medium text-textPrimary flex items-center gap-2">
             <span>{toastMessage}</span>
           </div>

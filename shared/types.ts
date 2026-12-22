@@ -252,6 +252,32 @@ export interface PageHistorySnapshot {
   savedAt: string;
 }
 
+export type TimetableDay = 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat';
+
+export interface TimetableSlot {
+  id: string;
+  subject: string;
+  room: string;
+  teacher?: string;
+  note?: string;
+  day: TimetableDay;
+  startTime: string; // HH:MM (24h)
+  endTime: string;   // HH:MM (24h)
+  color: NotionColorId;
+  linkedPageId?: string | null;
+}
+
+export interface SubjectAttendance {
+  present: number;
+  absent: number;
+  cancelled: number;
+}
+
+export interface TimetableData {
+  slots: TimetableSlot[];
+  attendance: Record<string, SubjectAttendance>;
+}
+
 export interface PageDocument {
   id: string;
   pageType?: 'page' | 'database';
@@ -308,6 +334,7 @@ export interface WorkspaceMeta {
   openTabs: OpenTabState[];
   activeTabId: string | null;
   templates?: PageTemplate[];
+  timetable?: TimetableData;
   updatedAt: string;
 }
 
