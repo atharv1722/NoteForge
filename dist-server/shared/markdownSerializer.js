@@ -288,6 +288,13 @@ function serializeBlock(node, pageLookup, indent = '') {
             const title = String(node.attrs?.title ?? '').trim() || url;
             return url ? `[${title}](${url})` : '';
         }
+        case 'linkedDatabase': {
+            const srcId = String(node.attrs?.sourcePageId ?? '').trim();
+            const dbTitle = pageLookup.get(srcId) ?? 'Linked Database';
+            const sanitized = dbTitle.replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '_') ||
+                'Database';
+            return srcId ? `📊 **Linked Database:** [${dbTitle}](./${sanitized}.md)` : '';
+        }
         default: {
             if (node.content) {
                 return node.content

@@ -13,6 +13,17 @@ import {
   stripNotionUuid,
 } from '../src/importers/markdownToProseMirror';
 import { csvToDatabaseData } from '../src/importers/csvToDatabase';
+import {
+  evaluateFormulaExpression,
+  evaluateRowFormula,
+} from '../src/database/formulaEngine';
+import {
+  applyRelationCellChange,
+  computeRollupValue,
+  ensureTwoWayReciprocalProperty,
+} from '../src/database/relationRollupEngine';
+import type { DatabaseData } from '../shared/types';
+import type { DatabaseRegistryEntry } from '../src/database/databaseStore';
 
 interface CheckResult {
   name: string;
@@ -315,6 +326,229 @@ def fft(x):
     'NotebookLM Print CSS sanity',
     printOk,
     printOk ? '@page, light override, pagination rules present' : 'missing print rules'
+  );
+
+  // 5b. Part 5B Unit: Safe Formula Engine (arithmetic, if(), prop(), helpers, unsafe rejection)
+  const scopeValues: Record<string, string | number | boolean | null> = {
+    Score: 95,
+    Count: 0,
+    Missing: null,
+  };
+  const scope = {
+    getProperty: (name: string) =>
+      Object.prototype.hasOwnProperty.call(scopeValues, name)
+        ? scopeValues[name]
+        : null,
+  };
+  const fArith = evaluateFormulaExpression('round((10 + 5 * 3) / 4, 2)', scope);
+  const fIfProp = evaluateFormulaExpression(
+    'concat("Grade: ", if(prop("Score") >= 90, "A", "B"))',
+    scope
+  );
+  const fShortCircuit = evaluateFormulaExpression(
+    'if(prop("Count") > 0, 100 / prop("Count"), 42)',
+    scope
+  );
+  const fDateDiff = evaluateFormulaExpression(
+    'dateBetween("2026-12-25", "2026-12-20", "days")',
+    scope
+  );
+  const fEmpty = evaluateFormulaExpression('empty(prop("Missing"))', scope);
+  const fDivZero = evaluateFormulaExpression('10 / 0', scope);
+
+  const unsafePayloads = [
+    'eval("1+1")',
+    'Function("return 1")()',
+    'window.alert(1)',
+    'globalThis',
+    'process.env',
+    'constructor',
+    '__proto__',
+    'x = 5',
+  ];
+  const allUnsafeRejected = unsafePayloads.every(
+    (expr) => !evaluateFormulaExpression(expr, scope).ok
+  );
+
+  const formulaSrc = fs.readFileSync(
+    path.resolve('src/database/formulaEngine.ts'),
+    'utf-8'
+  );
+  // Strip comments before checking that no dynamic code execution calls exist
+  const formulaCodeOnly = formulaSrc
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\/\/.*$/gm, '');
+  const noDynamicEvalInSource =
+    !/\beval\s*\(/.test(formulaCodeOnly) &&
+    !/new\s+Function\s*\(/.test(formulaCodeOnly);
+
+  const formulaOk =
+    fArith.ok &&
+    fArith.value === 6.25 &&
+    fIfProp.ok &&
+    fIfProp.value === 'Grade: A' &&
+    fShortCircuit.ok &&
+    fShortCircuit.value === 42 &&
+    fDateDiff.ok &&
+    fDateDiff.value === 5 &&
+    fEmpty.ok &&
+    fEmpty.value === true &&
+    !fDivZero.ok &&
+    allUnsafeRejected &&
+    noDynamicEvalInSource;
+
+  record(
+    'Part 5B: safe AST formula engine & unsafe expression rejection',
+    formulaOk,
+    `arith=${fArith.ok ? fArith.value : 'err'}, ifProp="${fIfProp.ok ? fIfProp.value : 'err'}", unsafeRejected=${allUnsafeRejected}, noEvalInSrc=${noDynamicEvalInSource}`
+  );
+
+  // 5c. Part 5B Unit: Two-way Relation Sync + Rollups + Formula-over-Rollup
+  const projectsDb: DatabaseData = {
+    properties: [
+      { id: 'p_title', name: 'Project', type: 'title' },
+      {
+        id: 'p_tasks',
+        name: 'Tasks',
+        type: 'relation',
+        relationConfig: { targetPageId: 'db_tasks', twoWay: true },
+      },
+      {
+        id: 'p_total',
+        name: 'Total Score',
+        type: 'rollup',
+        rollupConfig: {
+          relationPropertyId: 'p_tasks',
+          targetPropertyId: 't_score',
+          aggregation: 'sum',
+        },
+      },
+      {
+        id: 'p_pct',
+        name: 'Completion',
+        type: 'rollup',
+        rollupConfig: {
+          relationPropertyId: 'p_tasks',
+          targetPropertyId: 't_done',
+          aggregation: 'percent_checked',
+        },
+      },
+      {
+        id: 'p_health',
+        name: 'Health',
+        type: 'formula',
+        formulaExpression: 'if(prop("Total Score") >= 150, "On Track", "Behind")',
+      },
+    ],
+    rows: [
+      {
+        id: 'proj_1',
+        values: { p_title: 'NoteForge Overhaul', p_tasks: [] },
+        createdAt: '2026-12-22T00:00:00.000Z',
+        updatedAt: '2026-12-22T00:00:00.000Z',
+      },
+    ],
+    views: [],
+    activeViewId: '',
+  };
+
+  const tasksDb: DatabaseData = {
+    properties: [
+      { id: 't_title', name: 'Task', type: 'title' },
+      { id: 't_score', name: 'Score', type: 'number' },
+      { id: 't_done', name: 'Done', type: 'checkbox' },
+    ],
+    rows: [
+      {
+        id: 'task_1',
+        values: { t_title: 'Relations', t_score: 80, t_done: true },
+        createdAt: '2026-12-22T00:00:00.000Z',
+        updatedAt: '2026-12-22T00:00:00.000Z',
+      },
+      {
+        id: 'task_2',
+        values: { t_title: 'Formulas', t_score: 100, t_done: false },
+        createdAt: '2026-12-22T00:00:00.000Z',
+        updatedAt: '2026-12-22T00:00:00.000Z',
+      },
+    ],
+    views: [],
+    activeViewId: '',
+  };
+
+  const ensured = ensureTwoWayReciprocalProperty({
+    sourcePageId: 'db_projects',
+    sourceTitle: 'Projects',
+    sourceDb: projectsDb,
+    relationPropertyId: 'p_tasks',
+    targetPageId: 'db_tasks',
+    targetDb: tasksDb,
+  });
+
+  const relProp = ensured.updatedSourceDb.properties.find(
+    (p) => p.id === 'p_tasks'
+  )!;
+  const linked = applyRelationCellChange({
+    sourcePageId: 'db_projects',
+    sourceDb: ensured.updatedSourceDb,
+    rowId: 'proj_1',
+    relationProp: relProp,
+    nextLinkedRowIds: ['task_1', 'task_2'],
+    targetDb: ensured.updatedTargetDb,
+  });
+
+  const finalProjectsDb = linked.updatedSourceDb;
+  const finalTasksDb = linked.updatedTargetDb!;
+  const recipId = ensured.reciprocalPropertyId;
+  const twoWayMirrored =
+    Array.isArray(finalTasksDb.rows[0].values[recipId]) &&
+    (finalTasksDb.rows[0].values[recipId] as string[]).includes('proj_1') &&
+    Array.isArray(finalTasksDb.rows[1].values[recipId]) &&
+    (finalTasksDb.rows[1].values[recipId] as string[]).includes('proj_1');
+
+  const mockRegistry = new Map<string, DatabaseRegistryEntry>([
+    [
+      'db_tasks',
+      {
+        pageId: 'db_tasks',
+        title: 'Tasks',
+        icon: '',
+        database: finalTasksDb,
+      },
+    ],
+  ]);
+
+  const projRow = finalProjectsDb.rows[0];
+  const rollupSum = computeRollupValue({
+    row: projRow,
+    rollupProp: finalProjectsDb.properties.find((p) => p.id === 'p_total')!,
+    currentPageId: 'db_projects',
+    currentDb: finalProjectsDb,
+    registry: mockRegistry,
+  });
+  const rollupPct = computeRollupValue({
+    row: projRow,
+    rollupProp: finalProjectsDb.properties.find((p) => p.id === 'p_pct')!,
+    currentPageId: 'db_projects',
+    currentDb: finalProjectsDb,
+    registry: mockRegistry,
+  });
+  const healthFormula = evaluateRowFormula({
+    row: projRow,
+    formulaProp: finalProjectsDb.properties.find((p) => p.id === 'p_health')!,
+    currentPageId: 'db_projects',
+    currentDb: finalProjectsDb,
+    registry: mockRegistry,
+  });
+
+  record(
+    'Part 5B: two-way relation sync & rollup calculations',
+    twoWayMirrored &&
+      rollupSum === 180 &&
+      rollupPct === 50 &&
+      healthFormula.ok &&
+      healthFormula.value === 'On Track',
+    `twoWay=${twoWayMirrored}, sum=${rollupSum}, pct=${rollupPct}%, formula="${healthFormula.ok ? healthFormula.value : 'err'}"`
   );
 }
 
@@ -679,6 +913,90 @@ async function runBrowserE2E(
       'E2E Part 5A: Table/Board/List/Gallery views & Side Peek',
       boardCols >= 3 && sidePeekVisible && movedToDone && listHasRow && galleryHasRow,
       `boardCols=${boardCols}, sidePeek=${sidePeekVisible}, movedToDone=${movedToDone}, list=${listHasRow}, gallery=${galleryHasRow}`
+    );
+
+    // 9. Part 5B E2E: Calendar, Timeline, Chart views, Form submission & Linked Database (/linked-db)
+    await page.getByRole('button', { name: 'Add view' }).click();
+    await page.getByRole('button', { name: 'Calendar', exact: true }).click();
+    await page.waitForTimeout(150);
+    const calCells = await page.locator('[data-calendar-date]').count();
+
+    await page.getByRole('button', { name: 'Add view' }).click();
+    await page.getByRole('button', { name: 'Timeline', exact: true }).click();
+    await page.waitForTimeout(150);
+    await page.getByRole('button', { name: 'Month', exact: true }).click();
+    await page.waitForTimeout(100);
+    const timelineZoomOk = await page
+      .locator('[data-timeline-view="true"][data-timeline-zoom="month"]')
+      .isVisible()
+      .catch(() => false);
+
+    await page.getByRole('button', { name: 'Add view' }).click();
+    await page.getByRole('button', { name: 'Chart', exact: true }).click();
+    await page.waitForTimeout(150);
+    await page.getByRole('button', { name: 'Pie', exact: true }).click();
+    await page.waitForTimeout(100);
+    const chartSvgOk = await page
+      .locator('[data-chart-view="true"] svg[aria-label="Database pie chart"]')
+      .isVisible()
+      .catch(() => false);
+
+    record(
+      'E2E Part 5B: Calendar, Timeline & SVG Chart views',
+      calCells === 42 && timelineZoomOk && chartSvgOk,
+      `calCells=${calCells}, timelineMonth=${timelineZoomOk}, pieSvg=${chartSvgOk}`
+    );
+
+    // Form View submission -> creates row in database
+    await page.getByRole('button', { name: 'Add view' }).click();
+    await page.getByRole('button', { name: 'Form', exact: true }).click();
+    await page.waitForTimeout(150);
+    await page.getByPlaceholder('Enter name...').fill('Task Gamma via Form');
+    await page.getByRole('button', { name: 'Submit', exact: true }).click();
+    await page.waitForTimeout(200);
+    const formSubmittedBanner = await page
+      .getByText(/Response submitted/i)
+      .isVisible()
+      .catch(() => false);
+
+    // Switch back to Table view and confirm row exists
+    await page.getByText('Table', { exact: true }).first().click();
+    await page.waitForTimeout(200);
+    const tableValues = await page
+      .locator('tbody tr input[type="text"]')
+      .evaluateAll((els) => els.map((el) => (el as HTMLInputElement).value));
+    const formRowInTable = tableValues.includes('Task Gamma via Form');
+
+    record(
+      'E2E Part 5B: Form view submission creates database row',
+      formSubmittedBanner && formRowInTable,
+      `banner=${formSubmittedBanner}, rowInTable=${formRowInTable}`
+    );
+
+    // Linked Database (/linked-db) inside a regular TipTap page
+    await page.getByLabel('Create new top-level page').click();
+    await page.waitForTimeout(300);
+    const regularEditor = page.locator('.ProseMirror').first();
+    await regularEditor.click();
+    await page.keyboard.type('/linked-db');
+    await page.waitForTimeout(150);
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(250);
+    await page
+      .locator('[data-linked-db-picker="true"] button')
+      .filter({ hasText: 'Untitled Database' })
+      .first()
+      .click();
+    await page.waitForTimeout(300);
+    const linkedValues = await page
+      .locator('[data-linked-db="true"] tbody tr input[type="text"]')
+      .evaluateAll((els) => els.map((el) => (el as HTMLInputElement).value));
+    const linkedDbOk = linkedValues.includes('Task Gamma via Form');
+
+    record(
+      'E2E Part 5B: Linked Database (/linked-db) embeds live rows',
+      linkedDbOk,
+      `linkedRows=${linkedValues.length}, hasFormRow=${linkedDbOk}`
     );
 
     // Zero runtime errors
