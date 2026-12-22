@@ -37,9 +37,18 @@ import {
 import { BUILT_IN_TEMPLATES } from './templates/builtInTemplates';
 import { Sidebar } from './components/Sidebar/Sidebar';
 import { TopBar, type SaveStatus } from './components/TopBar/TopBar';
+import {
+  createInitialFocusTimer,
+  FocusTimerPill,
+  type FocusTimerState,
+} from './components/TopBar/FocusTimerPill';
 import { PageHeader } from './components/PageHeader/PageHeader';
 import { NoteEditor } from './components/Editor/NoteEditor';
-import { QuickFindModal } from './components/Modals/QuickFindModal';
+import {
+  QuickFindModal,
+  type PaletteCommand,
+} from './components/Modals/QuickFindModal';
+import { FlashcardsModal } from './components/Modals/FlashcardsModal';
 import { SettingsModal } from './components/Modals/SettingsModal';
 import { TrashModal } from './components/Modals/TrashModal';
 import { MoveToModal } from './components/Modals/MoveToModal';
@@ -93,6 +102,10 @@ export const WorkspaceApp: React.FC = () => {
   const [trashOpen, setTrashOpen] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [flashcardsOpen, setFlashcardsOpen] = useState(false);
+  const [focusTimer, setFocusTimer] = useState<FocusTimerState>(() =>
+    createInitialFocusTimer(25, 5)
+  );
   const [editorRevision, setEditorRevision] = useState(0);
   const [moveToPageId, setMoveToPageId] = useState<string | null>(null);
   const [lightbox, setLightbox] = useState<{
@@ -1268,6 +1281,128 @@ export const WorkspaceApp: React.FC = () => {
     const readMins = words > 0 ? Math.max(1, Math.ceil(words / 200)) : 0;
     return { words, chars, readMins };
   }, [activePage, treeNodes]);
+  const startFocusTimer = useCallback(
+    (focusMins: number, breakMins: number) => {
+      setFocusTimer({
+        phase: 'focus',
+        focusMins,
+        breakMins,
+        secondsLeft: focusMins * 60,
+        running: true,
+        finished: false,
+      });
+      showToast(`Started ${focusMins}m focus timer`);
+    },
+    [showToast]
+  );
+
+  const paletteCommands: PaletteCommand[] = useMemo(
+    () => [
+      {
+        id: 'theme-oled',
+        label: 'Switch theme: OLED Black',
+        description: 'Pure #000000 surface',
+        keywords: ['theme', 'oled', 'black', 'dark'],
+        onRun: () => {
+          handleChangeTheme('oled');
+          showToast('Theme: OLED');
+        },
+      },
+      {
+        id: 'theme-dark',
+        label: 'Switch theme: Dark',
+        description: 'Notion #191919 dark surface',
+        keywords: ['theme', 'dark'],
+        onRun: () => {
+          handleChangeTheme('dark');
+          showToast('Theme: Dark');
+        },
+      },
+      {
+        id: 'theme-light',
+        label: 'Switch theme: Light',
+        description: 'Crisp #FFFFFF paper surface',
+        keywords: ['theme', 'light', 'white'],
+        onRun: () => {
+          handleChangeTheme('light');
+          showToast('Theme: Light');
+        },
+      },
+      {
+        id: 'open-timetable',
+        label: 'Open Timetable',
+        description: 'Mon–Sat weekly schedule & attendance tracker',
+        keywords: ['timetable', 'schedule', 'classes', 'attendance'],
+        onRun: () => handleNavigateTarget('__TIMETABLE__'),
+      },
+      {
+        id: 'focus-25',
+        label: 'Start 25m focus timer',
+        description: 'Classic Pomodoro (25 / 5 min)',
+        keywords: ['timer', 'pomodoro', 'focus', '25'],
+        onRun: () => startFocusTimer(25, 5),
+      },
+      {
+        id: 'focus-50',
+        label: 'Start 50m focus timer',
+        description: 'Deep work block (50 / 10 min)',
+        keywords: ['timer', 'pomodoro', 'focus', '50'],
+        onRun: () => startFocusTimer(50, 10),
+      },
+      ...(activePage && activePage.pageType !== 'database'
+        ? [
+            {
+              id: 'flashcards',
+              label: 'Generate flashcards from this page',
+              description: 'Study toggles, H2 sections, and Q:/A: pairs',
+              keywords: ['flashcards', 'study', 'quiz', 'deck', 'cards'],
+              onRun: () => setFlashcardsOpen(true),
+            },
+            {
+              id: 'toggle-full-width',
+              label: activePrefs.fullWidth
+                ? 'Switch to centered width'
+                : 'Toggle full width',
+              description: 'Expand or narrow reading column',
+              keywords: ['width', 'full', 'wide', 'layout'],
+              onRun: () =>
+                void handleUpdatePagePrefs(activePage.id, {
+                  fullWidth: !activePrefs.fullWidth,
+                }),
+            },
+            {
+              id: 'toggle-spellcheck',
+              label:
+                activePrefs.spellcheck === false
+                  ? 'Enable spellcheck on this page'
+                  : 'Disable spellcheck on this page',
+              description: 'Toggle browser spellcheck underlines',
+              keywords: ['spellcheck', 'spelling', 'grammar'],
+              onRun: () =>
+                void handleUpdatePagePrefs(activePage.id, {
+                  spellcheck: activePrefs.spellcheck === false,
+                }),
+            },
+          ]
+        : []),
+      {
+        id: 'new-database',
+        label: 'Create new database',
+        description: 'Table, Board, Calendar, Timeline & Chart views',
+        keywords: ['database', 'table', 'board', 'kanban', 'new'],
+        onRun: () => void handleCreateDatabase(null),
+      },
+      {
+        id: 'open-templates',
+        label: 'Open Templates gallery',
+        description: 'Lecture Notes, Bug Log, Meeting Notes & custom templates',
+        keywords: ['templates', 'gallery', 'new'],
+        onRun: () => setTemplatesOpen(true),
+      },
+    ],
+    [activePage, activePrefs.fullWidth, activePrefs.spellcheck, startFocusTimer, showToast]
+  );
+
   const activeWordCount = activePageStats.words;
 
   if (loadingWorkspace) {
@@ -1388,6 +1523,13 @@ export const WorkspaceApp: React.FC = () => {
               exportingPdf={exportingPdf}
               commentCount={(activePage?.comments ?? []).filter((c) => !c.resolved).length}
               commentsOpen={commentsOpen}
+              focusTimerSlot={
+                <FocusTimerPill
+                  state={focusTimer}
+                  onChangeState={setFocusTimer}
+                  onNotify={showToast}
+                />
+              }
               onGoBack={goBack}
               onGoForward={goForward}
               onNavigatePage={(id, options) => handleNavigateTarget(id, options)}
@@ -1425,6 +1567,11 @@ export const WorkspaceApp: React.FC = () => {
                 setCommentsOpen(false);
                 setHistoryOpen(true);
               }}
+              onOpenFlashcards={
+                activePage && activePage.pageType !== 'database'
+                  ? () => setFlashcardsOpen(true)
+                  : undefined
+              }
               onDeletePage={() => {
                 if (activePage) {
                   void handleTrashPage(activePage.id);
@@ -1641,12 +1788,21 @@ export const WorkspaceApp: React.FC = () => {
           onClose={() => setTemplatesOpen(false)}
         />
 
-        {/* Quick Find Modal (Ctrl+P / Ctrl+K) */}
+        {/* Flashcard Study Mode Modal */}
+        <FlashcardsModal
+          open={flashcardsOpen}
+          pageTitle={activePage?.title || 'Untitled'}
+          content={activePage?.content}
+          onClose={() => setFlashcardsOpen(false)}
+        />
+
+        {/* Quick Find & Command Palette Modal (Ctrl+P / Ctrl+K) */}
         <QuickFindModal
           open={searchOpen}
           treeNodes={treeNodes}
           activePageId={activePage?.id ?? null}
           activePage={activePage}
+          commands={paletteCommands}
           onClose={() => setSearchOpen(false)}
           onSelectPage={(id, options) => {
             handleNavigateTarget(id, options);

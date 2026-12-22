@@ -7,6 +7,7 @@ import {
   Loader2,
   Plus,
   Search,
+  Terminal,
   X,
 } from 'lucide-react';
 import type { PageDocument, TreeNodeMeta } from '../../../shared/types';
@@ -16,6 +17,14 @@ import {
   type SearchSortMode,
 } from '../../search/searchIndex';
 import { PageIconView } from '../Common/PageIconView';
+
+export interface PaletteCommand {
+  id: string;
+  label: string;
+  description?: string;
+  keywords?: string[];
+  onRun: () => void;
+}
 
 const MATCH_TYPE_BADGE: Record<EnhancedSearchResult['matchType'], string> = {
   title: 'Title',
@@ -76,6 +85,7 @@ export const QuickFindModal: React.FC<{
   treeNodes: TreeNodeMeta[];
   activePageId?: string | null;
   activePage?: PageDocument | null;
+  commands?: PaletteCommand[];
   onClose: () => void;
   onSelectPage: (pageId: string, options?: { newTab?: boolean }) => void;
   onCreatePageWithTitle: (title: string, options?: { newTab?: boolean }) => void;
@@ -84,6 +94,7 @@ export const QuickFindModal: React.FC<{
   treeNodes,
   activePageId = null,
   activePage = null,
+  commands = [],
   onClose,
   onSelectPage,
   onCreatePageWithTitle,
@@ -131,8 +142,25 @@ export const QuickFindModal: React.FC<{
     return () => window.removeEventListener('keydown', onGlobalKey);
   }, [open, onClose]);
 
+  const isCommandMode = query.trimStart().startsWith('>');
+  const commandQuery = isCommandMode
+    ? query.trimStart().slice(1).trim().toLowerCase()
+    : query.trim().toLowerCase();
+
+  const matchingCommands = useMemo(() => {
+    if (!open || commands.length === 0) return [];
+    if (!isCommandMode && !commandQuery) return [];
+    return commands.filter((cmd) => {
+      if (!commandQuery) return true;
+      const hay = [cmd.label, cmd.description ?? '', ...(cmd.keywords ?? [])]
+        .join(' ')
+        .toLowerCase();
+      return hay.includes(commandQuery);
+    });
+  }, [open, commands, isCommandMode, commandQuery]);
+
   const results = useMemo(() => {
-    if (!open) return [];
+    if (!open || isCommandMode) return [];
     // indexVersion dependency triggers recompute after async storage sync completes
     void indexVersion;
     return localSearchIndex.query(query, {
@@ -141,7 +169,16 @@ export const QuickFindModal: React.FC<{
       activePageId,
       sortBy,
     });
-  }, [open, query, titleOnly, inCurrentPage, activePageId, sortBy, indexVersion]);
+  }, [
+    open,
+    isCommandMode,
+    query,
+    titleOnly,
+    inCurrentPage,
+    activePageId,
+    sortBy,
+    indexVersion,
+  ]);
 
   useEffect(() => {
     setSelectedIndex(0);
@@ -150,12 +187,22 @@ export const QuickFindModal: React.FC<{
   if (!open) return null;
 
   const trimmedQuery = query.trim();
-  const hasCreateOption = !inCurrentPage;
-  const totalCount = results.length + (hasCreateOption ? 1 : 0);
+  const hasCreateOption = !inCurrentPage && !isCommandMode;
+  const cmdCount = matchingCommands.length;
+  const totalCount = cmdCount + results.length + (hasCreateOption ? 1 : 0);
 
   const executeOption = (idx: number, newTab: boolean) => {
-    if (idx < results.length) {
-      const target = results[idx];
+    if (idx < cmdCount) {
+      const cmd = matchingCommands[idx];
+      if (cmd) {
+        onClose();
+        cmd.onRun();
+      }
+      return;
+    }
+    const pageIdx = idx - cmdCount;
+    if (pageIdx < results.length) {
+      const target = results[pageIdx];
       if (target) {
         onClose();
         onSelectPage(target.pageId, { newTab });
@@ -207,9 +254,11 @@ export const QuickFindModal: React.FC<{
               }
             }}
             placeholder={
-              inCurrentPage
+              isCommandMode
+                ? 'Type a command...'
+                : inCurrentPage
                 ? 'Search inside current page...'
-                : 'Search titles, body text, headings, code & math...'
+                : 'Search notes, or type > for commands...'
             }
             className="flex-1 bg-transparent text-sm text-textPrimary placeholder:text-textSecondary focus:outline-none"
           />
@@ -280,6 +329,47 @@ export const QuickFindModal: React.FC<{
 
         {/* Results */}
         <div className="max-h-[55vh] overflow-y-auto p-1.5 space-y-0.5">
+          {matchingCommands.length > 0 && (
+            <div className="mb-1">
+              <div className="px-2.5 py-1 text-[11px] text-textMuted">
+                Commands ({matchingCommands.length})
+              </div>
+              {matchingCommands.map((cmd, cIdx) => {
+                const isSelected = cIdx === selectedIndex;
+                return (
+                  <button
+                    key={cmd.id}
+                    type="button"
+                    data-palette-command={cmd.id}
+                    onMouseEnter={() => setSelectedIndex(cIdx)}
+                    onClick={() => executeOption(cIdx, false)}
+                    className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-left transition ${
+                      isSelected ? 'bg-hover' : 'hover:bg-hover/60'
+                    }`}
+                  >
+                    <Terminal className="w-3.5 h-3.5 text-accent shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-medium text-textPrimary truncate">
+                        {cmd.label}
+                      </div>
+                      {cmd.description && (
+                        <div className="text-[11px] text-textMuted truncate">
+                          {cmd.description}
+                        </div>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {isCommandMode && matchingCommands.length === 0 && (
+            <div className="px-3 py-6 text-center text-xs text-textMuted">
+              No matching commands
+            </div>
+          )}
+
           {results.length > 0 && (
             <div className="px-2.5 py-1 text-[11px] text-textMuted flex items-center justify-between">
               <span>
@@ -294,16 +384,21 @@ export const QuickFindModal: React.FC<{
             </div>
           )}
 
-          {trimmedQuery && results.length === 0 && !indexing && (
-            <div className="px-3 py-6 text-center text-xs text-textMuted">
-              No matches found for &ldquo;{trimmedQuery}&rdquo;
-              {titleOnly ? ' in page titles' : ''}
-              {inCurrentPage ? ' on this page' : ''}.
-            </div>
-          )}
+          {!isCommandMode &&
+            trimmedQuery &&
+            results.length === 0 &&
+            matchingCommands.length === 0 &&
+            !indexing && (
+              <div className="px-3 py-6 text-center text-xs text-textMuted">
+                No matches found for &ldquo;{trimmedQuery}&rdquo;
+                {titleOnly ? ' in page titles' : ''}
+                {inCurrentPage ? ' on this page' : ''}.
+              </div>
+            )}
 
           {results.map((item, idx) => {
-            const isSelected = idx === selectedIndex;
+            const flatIdx = cmdCount + idx;
+            const isSelected = flatIdx === selectedIndex;
             const dateLabel =
               sortBy === 'created' && item.createdAt
                 ? new Date(item.createdAt).toLocaleDateString()
@@ -316,12 +411,12 @@ export const QuickFindModal: React.FC<{
                 key={item.key}
                 type="button"
                 data-search-result={item.pageId}
-                onMouseEnter={() => setSelectedIndex(idx)}
-                onClick={(e) => executeOption(idx, e.ctrlKey || e.metaKey)}
+                onMouseEnter={() => setSelectedIndex(flatIdx)}
+                onClick={(e) => executeOption(flatIdx, e.ctrlKey || e.metaKey)}
                 onAuxClick={(e) => {
                   if (e.button === 1) {
                     e.preventDefault();
-                    executeOption(idx, true);
+                    executeOption(flatIdx, true);
                   }
                 }}
                 className={`w-full flex items-start justify-between gap-3 px-2.5 py-2 rounded-md text-left transition ${
@@ -385,12 +480,12 @@ export const QuickFindModal: React.FC<{
           {hasCreateOption && (
             <button
               type="button"
-              onMouseEnter={() => setSelectedIndex(results.length)}
+              onMouseEnter={() => setSelectedIndex(cmdCount + results.length)}
               onClick={(e) =>
-                executeOption(results.length, e.ctrlKey || e.metaKey)
+                executeOption(cmdCount + results.length, e.ctrlKey || e.metaKey)
               }
               className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-left text-xs transition ${
-                selectedIndex === results.length
+                selectedIndex === cmdCount + results.length
                   ? 'bg-hover text-textPrimary font-medium'
                   : 'text-textSecondary hover:bg-hover/60 hover:text-textPrimary'
               }`}

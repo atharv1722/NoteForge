@@ -4,6 +4,7 @@ import {
   Copy,
   FolderInput,
   History,
+  Layers,
   LayoutTemplate,
   Lock,
   Maximize2,
@@ -246,7 +247,7 @@ export const PageSettingsMenu: React.FC<{
           }}
           className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md hover:bg-hover text-left transition"
         >
-          <LayoutTemplate className="w-3.5 h-3.5 text-textMuted" />
+          <Layers className="w-3.5 h-3.5 text-textMuted" />
           <span>Study flashcards</span>
         </button>
       )}
